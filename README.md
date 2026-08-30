@@ -162,17 +162,6 @@ Correct 20-card base distribution per the rulebook:
 
 ---
 
-## Roadmap
-
-- [ ] Per-class perk data from rulebook
-- [ ] Level-up skill filtering by class and level
-- [ ] Enemy stat blocks / NPC bestiary
-- [ ] Battle planning phase UI
-- [ ] Faction reputation tracker
-- [ ] Company sheet
-
----
-
 ## License
 
 System code: **MIT**  
