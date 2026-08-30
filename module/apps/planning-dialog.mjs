@@ -65,7 +65,7 @@ export class PlanningDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       primary:     item.system.primaryAction   || "—",
       secondary:   item.system.secondaryAction || "—",
       expended:    item.system.expended,
-      lost:        item.system.lost,
+      lost:        (item.system.lostOn ?? "none") !== "none",
       slot0:       this.selected[0] === item.id,
       slot1:       this.selected[1] === item.id,
       selected:    this.selected.includes(item.id),

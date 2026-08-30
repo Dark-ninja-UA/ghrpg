@@ -1,0 +1,75 @@
+<div class="level-up-wrap">
+
+  <div class="level-up-head">
+    <div class="level-up-arrow">
+      <span class="lvl-from">{{fromLevel}}</span>
+      <i class="fas fa-arrow-right"></i>
+      <span class="lvl-to">{{toLevel}}</span>
+    </div>
+    <div class="level-up-gains">
+      {{#if hpNew}}
+      <span class="gain-chip"><i class="fas fa-heart"></i> {{localize "GHRPG.Sheet.HP"}} {{hpNow}} → {{hpNew}}
+        {{#unless hpAuto}}<em class="gain-note">{{localize "GHRPG.LevelUp.HpManual"}}</em>{{/unless}}
+      </span>
+      {{/if}}
+      <span class="gain-chip"><i class="fas fa-star"></i> +1 {{localize "GHRPG.Sheet.Perks"}}</span>
+    </div>
+  </div>
+
+  <div class="level-up-body">
+
+    {{#if nothingToPick}}
+    <p class="level-up-empty">{{localize "GHRPG.LevelUp.NothingNew"}}</p>
+    {{/if}}
+
+    {{#each groups}}
+    <div class="level-up-group">
+      <h3 class="level-up-group-title">
+        <i class="fas {{#if (eq field "class")}}fa-shield-halved{{else}}fa-dna{{/if}}"></i>
+        {{sourceName}}
+        <span class="level-up-counter">
+          {{#if grantAll}}
+            {{localize "GHRPG.LevelUp.GrantAll"}}
+          {{else}}
+            {{chosen}} / {{picks}}
+          {{/if}}
+        </span>
+      </h3>
+
+      {{#if shortfall}}
+      <p class="level-up-warn"><i class="fas fa-triangle-exclamation"></i>
+        {{localize "GHRPG.LevelUp.Shortfall"}}</p>
+      {{/if}}
+
+      {{#if entries.length}}
+      <div class="level-up-list">
+        {{#each entries}}
+        <label class="level-up-entry {{#if broken}}link-broken{{/if}} {{#if checked}}is-picked{{/if}}">
+          <input type="checkbox" data-pick-ref="{{ref}}" {{#if checked}}checked{{/if}} {{#if locked}}disabled{{/if}} />
+          {{#unless broken}}<img class="level-up-img" src="{{img}}" />{{/unless}}
+          <span class="level-up-name">
+            {{#if broken}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{name}}
+          </span>
+          {{#if typeLabel}}<span class="level-up-type">{{typeLabel}}</span>{{/if}}
+          {{#if level}}<span class="level-up-lvl">Lvl {{level}}</span>{{/if}}
+        </label>
+        {{/each}}
+      </div>
+      {{else}}
+      <p class="level-up-empty">{{localize "GHRPG.LevelUp.PoolEmpty"}}</p>
+      {{/if}}
+    </div>
+    {{/each}}
+
+  </div>
+
+  <footer class="level-up-footer">
+    <button type="button" data-action="cancelLevelUp">
+      <i class="fas fa-times"></i> {{localize "GHRPG.Dialog.Cancel"}}
+    </button>
+    <button type="button" class="btn-primary" data-action="confirmLevelUp" {{#unless ready}}disabled{{/unless}}>
+      <i class="fas fa-arrow-up"></i> {{localize "GHRPG.LevelUp.Confirm"}}
+    </button>
+  </footer>
+
+</div>

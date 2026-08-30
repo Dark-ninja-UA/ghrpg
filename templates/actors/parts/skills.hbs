@@ -65,14 +65,15 @@
                 title="{{#if (eq system.sourceType "ancestry")}}Ancestry Skill (counts toward 2/2){{else if (eq system.sourceType "other")}}Other Skill (counts toward class 4/4){{else}}Class Skill (counts toward 4/4){{/if}}">
             {{#if (eq system.sourceType "ancestry")}}A{{else if (eq system.sourceType "other")}}O{{else}}C{{/if}}
           </span>
-          {{#if (includes ../ancestrySkillIds id)}}<span class="ancestry-link-badge" title="Linked to {{../selectedAncestry.name}}"><i class="fas fa-dna"></i></span>{{/if}}
-          {{#if system.lost}}<span class="lost-badge">LOST</span>{{/if}}
+          {{#if system.attrTest.attribute}}<span class="attr-test-badge" title="{{localize 'GHRPG.Sheet.AttrTest'}}">{{localize (concat "GHRPG.AttributeAbbr." system.attrTest.attribute)}}{{#if (gte system.attrTest.bonus 0)}} +{{else}} {{/if}}{{system.attrTest.bonus}}</span>{{/if}}
+          {{#unless (eq system.lostOn "none")}}<span class="lost-badge" title="{{localize 'GHRPG.Sheet.LostOnHint'}}">LOST{{#if (eq system.lostOn "primary")}} (P){{/if}}{{#if (eq system.lostOn "secondary")}} (S){{/if}}</span>{{/unless}}
+          {{#if system.lost}}<span class="lost-state-badge" title="{{localize 'GHRPG.Use.LostState'}}">{{localize "GHRPG.Use.Lost"}}</span>{{/if}}
           {{#if system.expended}}<span class="expended-badge">Expended</span>{{/if}}
         </div>
         <div class="skill-actions-preview">
-          <span class="action-primary"><strong>▶</strong> {{system.primaryAction}}</span>
+          <span class="action-primary"><strong>▶</strong> {{{glyphs system.primaryAction}}}{{{elementTags system.elements.primary}}}</span>
           {{#if system.secondaryAction}}
-          <span class="action-secondary"><strong>▷</strong> {{system.secondaryAction}}</span>
+          <span class="action-secondary"><strong>▷</strong> {{{glyphs system.secondaryAction}}}{{{elementTags system.elements.secondary}}}</span>
           {{/if}}
         </div>
       </div>
@@ -85,14 +86,20 @@
       {{!-- Controls --}}
       <div class="skill-controls">
         {{#if system.prepared}}
-          {{#if system.expended}}
+          {{#if system.lost}}
+            <span class="lost-note" title="{{localize 'GHRPG.Use.NeedsFullRest'}}"><i class="fas fa-skull"></i></span>
+          {{else if system.expended}}
             <button type="button" class="btn-sm btn-recover" data-action="recoverSkill" title="Recover skill">
               <i class="fas fa-undo"></i>
             </button>
           {{else}}
-            <button type="button" class="btn-sm btn-use" data-action="useSkill" title="Use skill">
-              <i class="fas fa-play"></i> Use
-            </button>
+            {{!-- Which action is used decides what the skill costs, so it is picked here --}}
+            <button type="button" class="btn-sm btn-use" data-action="useSkill" data-use-action="primary"
+                    title="{{localize 'GHRPG.Use.UsePrimary'}}">▶</button>
+            {{#if system.secondaryAction}}
+            <button type="button" class="btn-sm btn-use" data-action="useSkill" data-use-action="secondary"
+                    title="{{localize 'GHRPG.Use.UseSecondary'}}">▷</button>
+            {{/if}}
           {{/if}}
         {{/if}}
         <button type="button" class="btn-icon" data-action="editItem" title="Edit"><i class="fas fa-pen"></i></button>

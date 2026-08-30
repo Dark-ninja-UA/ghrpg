@@ -32,17 +32,73 @@
     <div class="form-group">
       <label>{{localize "GHRPG.Sheet.PrimaryAction"}}</label>
       <textarea name="system.primaryAction" class="action-textarea"
-                placeholder="e.g. Attack 3; if Fire, add Wound">{{system.primaryAction}}</textarea>
+                placeholder="e.g. [attack] 3; if [fire], add [wound]">{{system.primaryAction}}</textarea>
     </div>
     <div class="form-group">
       <label>{{localize "GHRPG.Sheet.SecondaryAction"}}</label>
       <textarea name="system.secondaryAction" class="action-textarea"
-                placeholder="e.g. Move 2. Heal 1, yourself.">{{system.secondaryAction}}</textarea>
+                placeholder="e.g. [move] 2. [heal] 1, yourself.">{{system.secondaryAction}}</textarea>
+    </div>
+
+    {{> "systems/ghrpg/templates/items/parts/glyph-palette.hbs"}}
+
+    {{#if actionPreview}}
+    <div class="glyph-preview">
+      <span class="glyph-preview-label">{{localize "GHRPG.Glyph.Preview"}}</span>
+      <div class="glyph-preview-line"><strong>▶</strong> {{{actionPreview.primary}}}</div>
+      <div class="glyph-preview-line"><strong>▷</strong> {{{actionPreview.secondary}}}</div>
+    </div>
+    {{/if}}
+
+    {{#if elementActions}}
+    <div class="element-actions">
+      {{#each elementActions}}
+      <div class="element-action-block">
+        <div class="element-action-head">{{#if (eq action "primary")}}▶{{else}}▷{{/if}} {{label}}</div>
+        <div class="element-slots">
+          {{#each slots}}
+          <div class="element-slot">
+            <label class="element-slot-label">{{label}}</label>
+            <div class="element-slot-buttons">
+              {{#each options}}
+              <button type="button" class="element-chip {{#if active}}is-active{{/if}}"
+                      data-action="toggleElement" data-action-slot="{{action}}"
+                      data-slot="{{slot}}" data-element="{{key}}"
+                      title="{{label}}">{{{html}}}</button>
+              {{/each}}
+            </div>
+          </div>
+          {{/each}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+    <div class="form-row">
+      <div class="form-group">
+        <label>{{localize "GHRPG.Sheet.AttrTest"}}</label>
+        <select name="system.attrTest.attribute">
+          {{selectOptions attrOptions selected=system.attrTest.attribute}}
+        </select>
+      </div>
+      <div class="form-group narrow">
+        <label>{{localize "GHRPG.Sheet.AttrTestBonus"}}</label>
+        <input type="number" name="system.attrTest.bonus" value="{{system.attrTest.bonus}}" min="-3" max="9" />
+      </div>
+      <div class="form-group">
+        <label title="{{localize 'GHRPG.Sheet.LostOnHint'}}">{{localize "GHRPG.Sheet.LostOn"}}</label>
+        <select name="system.lostOn">
+          {{selectOptions lostOnOptions selected=system.lostOn}}
+        </select>
+      </div>
+      <div class="form-group">
+        <label title="{{localize 'GHRPG.Sheet.ExpendOnHint'}}">{{localize "GHRPG.Sheet.ExpendOn"}}</label>
+        <select name="system.expendOn">
+          {{selectOptions expendOnOptions selected=system.expendOn}}
+        </select>
+      </div>
     </div>
     <div class="form-row">
-      <div class="form-group check-group">
-        <label><input type="checkbox" name="system.lost" {{#if system.lost}}checked{{/if}} /> {{localize "GHRPG.Sheet.Lost"}}</label>
-      </div>
       <div class="form-group check-group">
         <label><input type="checkbox" name="system.prepared" {{#if system.prepared}}checked{{/if}} /> {{localize "GHRPG.Sheet.SkillPrepared"}}</label>
       </div>
@@ -50,7 +106,7 @@
         <label><input type="checkbox" name="system.expended" {{#if system.expended}}checked{{/if}} /> {{localize "GHRPG.Sheet.Expended"}}</label>
       </div>
       <div class="form-group check-group">
-        <label><input type="checkbox" name="system.noExpend" {{#if system.noExpend}}checked{{/if}} title="Skill posts to chat but is never marked as expended" /> {{localize "GHRPG.Sheet.NotExpendedOnUse"}}</label>
+        <label title="{{localize 'GHRPG.Use.LostState'}}"><input type="checkbox" name="system.lost" {{#if system.lost}}checked{{/if}} /> {{localize "GHRPG.Use.Lost"}}</label>
       </div>
     </div>
     <div class="form-group">
@@ -72,14 +128,61 @@
         <label>{{localize "GHRPG.Sheet.Initiative"}}</label>
         <input type="number" name="system.initiative" value="{{system.initiative}}" min="1" max="99" />
       </div>
-      <div class="form-group narrow">
-        <label>{{localize "GHRPG.Sheet.UpgradeAtLevel"}}</label>
-        <input type="number" name="system.upgradeLevel" value="{{system.upgradeLevel}}" min="1" max="9" />
-      </div>
       <div class="form-group check-group">
         <label><input type="checkbox" name="system.passive" {{#if system.passive}}checked{{/if}} /> {{localize "GHRPG.Sheet.PassiveTalent"}}</label>
       </div>
     </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>{{localize "GHRPG.Sheet.AttrTest"}}</label>
+        <select name="system.attrTest.attribute">
+          {{selectOptions attrOptions selected=system.attrTest.attribute}}
+        </select>
+      </div>
+      <div class="form-group narrow">
+        <label>{{localize "GHRPG.Sheet.AttrTestBonus"}}</label>
+        <input type="number" name="system.attrTest.bonus" value="{{system.attrTest.bonus}}" min="-3" max="9" />
+      </div>
+    </div>
+
+    {{!-- Upgrade target (linked by UUID) --}}
+    <div class="form-group">
+      <label>{{localize "GHRPG.Sheet.UpgradesTo"}}</label>
+      {{#if upgradeTarget}}
+      <div class="ancestry-link-list">
+        <div class="ancestry-link-row">
+          <img class="ancestry-link-img" src="{{upgradeTarget.img}}" />
+          <span class="ancestry-link-name">{{upgradeTarget.name}}</span>
+          <span class="ancestry-link-meta">Lvl {{upgradeTarget.system.level}}</span>
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkUpgrade" title="{{localize 'GHRPG.Sheet.UnlinkUpgrade'}}">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+      {{else if system.upgradesTo}}
+      <div class="ancestry-link-list">
+        <div class="ancestry-link-row upgrade-broken">
+          <span class="ancestry-link-name">⚠ {{localize "GHRPG.Sheet.BrokenLink"}}: <code>{{system.upgradesTo}}</code></span>
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkUpgrade" title="{{localize 'GHRPG.Sheet.UnlinkUpgrade'}}">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+      {{else}}
+      <div class="ancestry-link-drop" data-drop-type="talent-upgrade">
+        <i class="fas fa-plus-circle"></i> {{localize "GHRPG.Sheet.DropTalentUpgrade"}}
+      </div>
+      {{/if}}
+    </div>
+    {{#if system.upgradesTo}}
+    <div class="form-row">
+      <div class="form-group narrow">
+        <label>{{localize "GHRPG.Sheet.UpgradeAtLevel"}}</label>
+        <input type="number" name="system.upgradeLevel" value="{{system.upgradeLevel}}" min="1" max="9" />
+      </div>
+    </div>
+    {{/if}}
+
     {{#unless system.passive}}
     <div class="form-group">
       <label>{{localize "GHRPG.Sheet.PrimaryAction"}}</label>
@@ -90,12 +193,20 @@
       <textarea name="system.secondaryAction" class="action-textarea">{{system.secondaryAction}}</textarea>
     </div>
     {{/unless}}
+
+    {{> "systems/ghrpg/templates/items/parts/glyph-palette.hbs"}}
+
+    {{#if actionPreview}}
+    <div class="glyph-preview">
+      <span class="glyph-preview-label">{{localize "GHRPG.Glyph.Preview"}}</span>
+      <div class="glyph-preview-line"><strong>▶</strong> {{{actionPreview.primary}}}</div>
+      <div class="glyph-preview-line"><strong>▷</strong> {{{actionPreview.secondary}}}</div>
+    </div>
+    {{/if}}
+
     <div class="form-group">
       <label>{{localize "GHRPG.Sheet.Description"}}</label>
       <textarea name="system.description" class="bio-textarea">{{system.description}}</textarea>
-    </div>
-    <div class="form-group check-group">
-      <label><input type="checkbox" name="system.noExpend" {{#if system.noExpend}}checked{{/if}} title="Talent posts to chat but is never marked as expended" /> {{localize "GHRPG.Sheet.NotExpendedOnUse"}}</label>
     </div>
   </div>
   {{/if}}
@@ -212,10 +323,10 @@
       {{#if linkedSkills.length}}
       <div class="ancestry-link-list">
         {{#each linkedSkills}}
-        <div class="ancestry-link-row">
+        <div class="ancestry-link-row {{#if broken}}link-broken{{/if}}">
           <img class="ancestry-link-img" src="{{img}}" />
-          <span class="ancestry-link-name">{{name}}</span>
-          <button type="button" class="btn-icon btn-danger" data-action="unlinkSkill" data-item-id="{{id}}" title="Remove link">
+          <span class="ancestry-link-name">{{#if broken}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{name}}</span>
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkSkill" data-ref="{{ref}}" title="Remove link">
             <i class="fas fa-times"></i>
           </button>
         </div>
@@ -240,10 +351,10 @@
       {{#if linkedTalents.length}}
       <div class="ancestry-link-list">
         {{#each linkedTalents}}
-        <div class="ancestry-link-row">
+        <div class="ancestry-link-row {{#if broken}}link-broken{{/if}}">
           <img class="ancestry-link-img" src="{{img}}" />
-          <span class="ancestry-link-name">{{name}}</span>
-          <button type="button" class="btn-icon btn-danger" data-action="unlinkTalent" data-item-id="{{id}}" title="Remove link">
+          <span class="ancestry-link-name">{{#if broken}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{name}}</span>
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkTalent" data-ref="{{ref}}" title="Remove link">
             <i class="fas fa-times"></i>
           </button>
         </div>
@@ -257,6 +368,8 @@
         <i class="fas fa-plus-circle"></i> {{localize "GHRPG.Sheet.DropTalent"}}
       </div>
     </div>
+
+    {{> "systems/ghrpg/templates/items/parts/progression.hbs"}}
 
   </div>
   {{/if}}
@@ -288,6 +401,22 @@
       </div>
     </div>
 
+    {{!-- HP by Level --}}
+    <div class="ancestry-links-section">
+      <h3 class="ancestry-links-title">
+        <i class="fas fa-heart"></i> {{localize "GHRPG.Sheet.HPByLevel"}}
+        <span class="ancestry-link-hint">{{localize "GHRPG.Sheet.HPByLevelHint"}}</span>
+      </h3>
+      <div class="class-attr-grid hp-by-level-grid">
+        {{#each hpByLevel}}
+        <div class="class-attr-item">
+          <label class="class-attr-label">{{level}}</label>
+          <input type="number" data-hp-level="{{level}}" value="{{value}}" min="0" max="99" class="class-attr-input" />
+        </div>
+        {{/each}}
+      </div>
+    </div>
+
     {{!-- Linked Skills --}}
     <div class="ancestry-links-section">
       <h3 class="ancestry-links-title">
@@ -297,11 +426,12 @@
       {{#if linkedSkills.length}}
       <div class="ancestry-link-list">
         {{#each linkedSkills}}
-        <div class="ancestry-link-row">
+        <div class="ancestry-link-row {{#if broken}}link-broken{{/if}}">
           <img class="ancestry-link-img" src="{{img}}" />
-          <span class="ancestry-link-name">{{name}}</span>
-          <span class="ancestry-link-meta">Lvl {{system.level}}</span>
-          <button type="button" class="btn-icon btn-danger" data-action="unlinkSkill" data-item-id="{{id}}" title="Remove link">
+          <span class="ancestry-link-name">{{#if broken}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{name}}</span>
+          {{#if level}}<span class="ancestry-link-meta {{#if aboveFirst}}meta-warn{{/if}}"
+                {{#if aboveFirst}}title="{{localize 'GHRPG.Sheet.FlatLevelWarn'}}"{{/if}}>Lvl {{level}}</span>{{/if}}
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkSkill" data-ref="{{ref}}" title="Remove link">
             <i class="fas fa-times"></i>
           </button>
         </div>
@@ -324,10 +454,10 @@
       {{#if linkedTalents.length}}
       <div class="ancestry-link-list">
         {{#each linkedTalents}}
-        <div class="ancestry-link-row">
+        <div class="ancestry-link-row {{#if broken}}link-broken{{/if}}">
           <img class="ancestry-link-img" src="{{img}}" />
-          <span class="ancestry-link-name">{{name}}</span>
-          <button type="button" class="btn-icon btn-danger" data-action="unlinkTalent" data-item-id="{{id}}" title="Remove link">
+          <span class="ancestry-link-name">{{#if broken}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{name}}</span>
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkTalent" data-ref="{{ref}}" title="Remove link">
             <i class="fas fa-times"></i>
           </button>
         </div>
@@ -340,6 +470,8 @@
         <i class="fas fa-plus-circle"></i> {{localize "GHRPG.Sheet.DropTalent"}}
       </div>
     </div>
+
+    {{> "systems/ghrpg/templates/items/parts/progression.hbs"}}
 
     {{!-- Perks --}}
     <div class="ancestry-links-section">

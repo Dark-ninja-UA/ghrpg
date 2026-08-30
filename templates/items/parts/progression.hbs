@@ -1,0 +1,83 @@
+{{!-- Level 2-9 grants. Level 1 lives in the flat linked-skill / linked-talent lists. --}}
+<div class="ancestry-links-section">
+  <h3 class="ancestry-links-title">
+    <i class="fas fa-arrow-up-right-dots"></i> {{localize "GHRPG.Sheet.Progression"}}
+    <span class="ancestry-link-hint">{{localize "GHRPG.Sheet.ProgressionHint"}}</span>
+  </h3>
+  <p class="prog-rule">{{localize "GHRPG.Sheet.ProgressionPoolRule"}}</p>
+
+  {{#each progression}}
+  <div class="prog-row" data-prog-row="{{index}}">
+
+    <div class="prog-row-head">
+      <label class="prog-field">
+        <span>{{localize "GHRPG.Sheet.ProgressionLevel"}}</span>
+        <select data-prog-field="level">
+          {{#each levelOptions}}
+          <option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="prog-field">
+        <span>{{localize "GHRPG.Sheet.ProgressionChoose"}}</span>
+        <input type="number" data-prog-field="choose" value="{{choose}}" min="0" max="{{pool}}" />
+      </label>
+
+      <span class="prog-hint">
+        {{#if choose}}{{localize "GHRPG.Sheet.ProgressionChooseSome"}}{{else}}{{localize "GHRPG.Sheet.ProgressionChooseAll"}}{{/if}}
+      </span>
+
+      <button type="button" class="btn-icon btn-danger" data-action="removeProgRow"
+              data-prog-row="{{index}}" title="{{localize 'GHRPG.Sheet.RemoveProgressionRow'}}">
+        <i class="fas fa-trash"></i>
+      </button>
+    </div>
+
+    <div class="prog-pool {{#if overPool}}prog-pool-warn{{/if}}">
+      {{#if overPool}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{poolLabel}}
+    </div>
+
+    <div class="prog-row-body">
+
+      {{!-- The whole column is the drop target, so a link cannot land in the wrong list --}}
+      <div class="prog-col" data-drop-type="prog-skill" data-prog-row="{{index}}">
+        <div class="prog-col-head"><i class="fas fa-scroll"></i> {{localize "GHRPG.ItemTypes.skill"}}</div>
+        {{#each skills}}
+        <div class="ancestry-link-row {{#if broken}}link-broken{{/if}}">
+          <img class="ancestry-link-img" src="{{img}}" />
+          <span class="ancestry-link-name">{{#if broken}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{name}}</span>
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkProg"
+                  data-prog-row="{{progRow}}" data-prog-kind="skill" data-ref="{{ref}}" title="Remove link">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        {{/each}}
+        <div class="prog-col-hint"><i class="fas fa-plus-circle"></i> {{localize "GHRPG.Sheet.DropSkill"}}</div>
+      </div>
+
+      <div class="prog-col" data-drop-type="prog-talent" data-prog-row="{{index}}">
+        <div class="prog-col-head"><i class="fas fa-star"></i> {{localize "GHRPG.ItemTypes.talent"}}</div>
+        {{#each talents}}
+        <div class="ancestry-link-row {{#if broken}}link-broken{{/if}}">
+          <img class="ancestry-link-img" src="{{img}}" />
+          <span class="ancestry-link-name">{{#if broken}}<i class="fas fa-triangle-exclamation"></i> {{/if}}{{name}}</span>
+          <button type="button" class="btn-icon btn-danger" data-action="unlinkProg"
+                  data-prog-row="{{progRow}}" data-prog-kind="talent" data-ref="{{ref}}" title="Remove link">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        {{/each}}
+        <div class="prog-col-hint"><i class="fas fa-plus-circle"></i> {{localize "GHRPG.Sheet.DropTalent"}}</div>
+      </div>
+
+    </div>
+  </div>
+  {{else}}
+  <p class="ancestry-empty-hint">{{localize "GHRPG.Sheet.NoProgressionRows"}}</p>
+  {{/each}}
+
+  <button type="button" class="prog-add" data-action="addProgRow">
+    <i class="fas fa-plus"></i> {{localize "GHRPG.Sheet.AddProgressionRow"}}
+  </button>
+</div>

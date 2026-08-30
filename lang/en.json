@@ -151,7 +151,33 @@
       "LastDrawn": "Last Drawn",
       "NoCardDrawn": "No card drawn yet.",
       "BonusPerks": "Bonus Perks",
-      "TalentsHint": "Talents are always available and are never expended."
+      "TalentsHint": "Talents are always available and are never expended.",
+      "HPByLevel": "HP by Level",
+      "HPByLevelHint": "Max HP granted by this class at each level",
+      "HPAutoOn": "Max HP follows the class table. Click to re-sync now.",
+      "HPAutoOff": "Max HP set manually. Click to re-link it to the class table.",
+      "LostOn": "Lost on",
+      "LostOnHint": "Which action loses this skill until a Full Rest",
+      "ExpendOn": "Expend on",
+      "ExpendOnHint": "Which action expends this skill",
+      "AttrTest": "Attribute Test",
+      "AttrTestBonus": "Test Bonus",
+      "UpgradesTo": "Upgrades To",
+      "UnlinkUpgrade": "Unlink upgrade target",
+      "DropTalentUpgrade": "Drop the upgraded version of this talent here",
+      "BrokenLink": "Missing item ({ref})",
+      "Progression": "Progression",
+      "ProgressionHint": "Grants for levels 2-9. Level 1 uses the lists above.",
+      "ProgressionLevel": "Level",
+      "ProgressionChoose": "Choose",
+      "ProgressionChooseAll": "0 = grant the whole pool",
+      "ProgressionChooseSome": "the player picks this many from the pool",
+      "AddProgressionRow": "Add level step",
+      "RemoveProgressionRow": "Remove this level step",
+      "NoProgressionRows": "No level steps yet. Everything linked above is granted at level 1.",
+      "FlatLevelWarn": "This is not a level-1 item — it belongs in a progression step below.",
+      "ProgressionPoolRule": "The choice pool carries over: at each level the player picks from everything unlocked so far that has not been taken yet.",
+      "ProgressionPool": "Pool {pool} ({new} new + {carryIn} carried over) → grant {grants}, {carryOut} stay available"
     },
     "Roll": {
       "AttributeTest": "{attribute} Test",
@@ -166,7 +192,8 @@
       "Bless": "BLESS — Treated as Critical!",
       "Curse": "CURSE — Treated as Null!",
       "Success": "Success (rolled {total} vs TN {tn})",
-      "Failure": "Failure (rolled {total} vs TN {tn})"
+      "Failure": "Failure (rolled {total} vs TN {tn})",
+      "DrawTitle": "Modifier Draw"
     },
     "Dialog": {
       "AttributeTest": "Attribute Test",
@@ -220,7 +247,107 @@
       "wildfury": "Wildfury"
     },
     "ElementTracker": {
-      "Title": "Element Tracker"
+      "Title": "Element Tracker",
+      "NeedsGM": "No GM is connected — element states cannot be updated."
+    },
+    "ActionScope": {
+      "none": "None",
+      "primary": "Primary",
+      "secondary": "Secondary",
+      "both": "Both"
+    },
+    "Notify": {
+      "SourceUnresolved": "Could not resolve the selected item ({ref}).",
+      "BrokenLinks": "{name}: {count} linked item(s) could not be found and were skipped."
+    },
+    "LevelUp": {
+      "Title": "Level Up",
+      "Tooltip": "Level up — pick the new skills and talents",
+      "Confirm": "Level Up",
+      "GrantAll": "all granted",
+      "Shortfall": "Fewer options are left than this level asks for — take what is available.",
+      "PoolEmpty": "Nothing left to choose from this source.",
+      "NothingNew": "This level brings no new choices — only HP and a perk point.",
+      "HpManual": "auto-HP is off",
+      "Done": "{name} reached level {level} — {count} item(s) added.",
+      "AtMax": "Already at the maximum level ({max})."
+    },
+    "Attr": {
+      "Points": "Points",
+      "Cap": "cap",
+      "Base": "class",
+      "Add": "Spend a point",
+      "Remove": "Take the point back",
+      "SplitHint": "class base + points you distributed",
+      "NoPointsLeft": "No attribute points left at this level.",
+      "AtCap": "This attribute is already at the level cap ({cap}).",
+      "BaseLocked": "That is the class base — it cannot be reduced."
+    },
+    "Glyphs": {
+      "attack": "Attack",
+      "damage": "Damage",
+      "heal": "Heal",
+      "move": "Move",
+      "jump": "Jump",
+      "fly": "Fly",
+      "range": "Range",
+      "target": "Target",
+      "aoe": "Area",
+      "shield": "Shield",
+      "retaliate": "Retaliate",
+      "push": "Push",
+      "pull": "Pull",
+      "pierce": "Pierce",
+      "loot": "Loot",
+      "recover": "Recover",
+      "refresh": "Refresh"
+    },
+    "ConditionNames": {
+      "bless": "Bless",
+      "curse": "Curse",
+      "immobilize": "Immobilize",
+      "invisible": "Invisible",
+      "muddle": "Muddle",
+      "pacify": "Pacify",
+      "poison": "Poison",
+      "regenerate": "Regenerate",
+      "safeguard": "Safeguard",
+      "strengthen": "Strengthen",
+      "stun": "Stun",
+      "ward": "Ward",
+      "wound": "Wound"
+    },
+    "Glyph": {
+      "Palette": "Icon shortcodes",
+      "PaletteHint": "click to insert at the cursor",
+      "Preview": "Preview",
+      "PickField": "Click into a text field first, then pick an icon.",
+      "Infuse": "Infuses",
+      "Consume": "Consumes",
+      "Group": {
+        "conditions": "Conditions",
+        "elements": "Elements",
+        "actions": "Actions"
+      }
+    },
+    "Use": {
+      "UsePrimary": "Use the primary action",
+      "UseSecondary": "Use the secondary action",
+      "AlreadyExpended": "{name} is already expended.",
+      "AlreadyLost": "{name} is lost until a Full Rest.",
+      "NoSecondary": "{name} has no secondary action.",
+      "Lost": "LOST",
+      "LostState": "Lost — recovered only by a Full Rest",
+      "NeedsFullRest": "Lost: needs a Full Rest"
+    },
+    "Deck": {
+      "FromPerk": "perk",
+      "Custom": "custom",
+      "WhatItDoes": "What this perk does",
+      "Removes": "Removes",
+      "Adds": "Adds",
+      "NetChange": "Net change:",
+      "CardsPerTake": "cards per take"
     }
   }
 }

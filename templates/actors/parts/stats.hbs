@@ -3,7 +3,12 @@
 
   {{!-- ─── Attributes ─── --}}
   <div class="section-block attributes-section">
-    <h2 class="section-title">{{localize "GHRPG.Sheet.Attributes"}}</h2>
+    <h2 class="section-title">{{localize "GHRPG.Sheet.Attributes"}}
+      <span class="attr-budget {{#if attrOverspent}}attr-budget-warn{{/if}}">
+        {{localize "GHRPG.Attr.Points"}} {{attrPointsUsed}} / {{attrPointsTotal}}
+        <span class="attr-budget-cap">{{localize "GHRPG.Attr.Cap"}} {{attrCap}}</span>
+      </span>
+    </h2>
     <div class="attributes-grid">
       {{#each attributes}}
       <div class="attribute-item" data-attribute="{{key}}">
@@ -12,15 +17,24 @@
           <span class="attr-label">{{label}}</span>
         </div>
         <div class="attr-body">
-          <input class="attr-value" type="number"
-                 name="system.attributes.{{key}}.value"
-                 value="{{value}}" min="0" max="7" />
+          <span class="attr-value {{#if atCap}}attr-at-cap{{/if}}">{{value}}</span>
+          {{!-- Stacked so the direction matches the meaning: plus raises, minus lowers --}}
+          <div class="attr-steps">
+            <button type="button" class="attr-step" data-action="attrPlus" data-attribute="{{key}}"
+                    title="{{localize 'GHRPG.Attr.Add'}}" {{#unless canPlus}}disabled{{/unless}}>+</button>
+            <button type="button" class="attr-step" data-action="attrMinus" data-attribute="{{key}}"
+                    title="{{localize 'GHRPG.Attr.Remove'}}" {{#unless canMinus}}disabled{{/unless}}>−</button>
+          </div>
           <button type="button" class="attr-roll-btn"
                   data-action="rollAttribute"
                   data-attribute="{{key}}"
                   title="Roll {{label}} test">
             <i class="fas fa-dice"></i>
           </button>
+        </div>
+        <div class="attr-split" title="{{localize 'GHRPG.Attr.SplitHint'}}">
+          <span class="attr-base">{{localize "GHRPG.Attr.Base"}} {{base}}</span>
+          <span class="attr-spent">+{{spent}}</span>
         </div>
       </div>
       {{/each}}

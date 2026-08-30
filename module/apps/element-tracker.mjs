@@ -51,11 +51,12 @@ export class ElementTracker extends HandlebarsApplicationMixin(ApplicationV2) {
       type:    Object,
       default: { air:"inert", dark:"inert", earth:"inert", fire:"inert", ice:"inert", light:"inert" },
       onChange: () => {
-        // Re-render all open element tracker windows when state changes
-        for (const app of Object.values(ui.windows ?? {})) {
+        // Re-render open trackers. ApplicationV2 windows live in
+        // foundry.applications.instances, not the V1 ui.windows registry — looking in
+        // the wrong one meant the tracker never refreshed when state changed elsewhere.
+        for (const app of foundry.applications.instances.values()) {
           if (app instanceof ElementTracker) app.render();
         }
-        // Also refresh via global instance if present
         game.ghrpg?.elementTracker?.render();
       }
     });
@@ -92,6 +93,53 @@ export class ElementTracker extends HandlebarsApplicationMixin(ApplicationV2) {
       states[key] = decay[states[key] ?? "inert"] ?? "inert";
     }
     await ElementTracker.setStates(states);
+  }
+
+  /**
+   * Apply the element effects of a used action.
+   *
+   * Infusing puts an element at full strength and consuming empties it outright — these
+   * are set, not stepped, so consuming a waning element still clears it and infusing an
+   * already-waning one brings it back to strong.
+   *
+   * The rulebook also says you cannot consume an element you just created; that is left
+   * to the table to track, so nothing here blocks it.
+   *
+   * Element state is a world setting, which only a GM may write — a player's use is
+   * relayed over the system socket instead.
+   *
+   * @param {object} slot
+   * @param {string[]} [slot.infuse]
+   * @param {string[]} [slot.consume]
+   */
+  static async applyActionElements({ infuse = [], consume = [] } = {}) {
+    if (!infuse.length && !consume.length) return;
+
+    if (!game.user.isGM) {
+      if (!game.users.activeGM) {
+        ui.notifications.warn(game.i18n.localize("GHRPG.ElementTracker.NeedsGM"));
+        return;
+      }
+      game.socket.emit("system.ghrpg", { type: "applyElements", infuse, consume });
+      return;
+    }
+
+    const states = { ...ElementTracker.getStates() };
+    // Consume first: an action that both consumes and infuses the same element ends strong.
+    for (const key of consume) if (key in states) states[key] = "inert";
+    for (const key of infuse)  if (key in states) states[key] = "strong";
+    await ElementTracker.setStates(states);
+  }
+
+  /** Listen for element changes requested by player clients (GM applies them). */
+  static registerSocket() {
+    game.socket.on("system.ghrpg", async (data) => {
+      if (data?.type !== "applyElements") return;
+      if (!game.user.isGM) return;
+      // Only one GM should write; the first connected one takes it.
+      if (game.users.activeGM?.id !== game.user.id) return;
+      await ElementTracker.applyActionElements({ infuse: data.infuse, consume: data.consume });
+    });
   }
 
   /** Reset all elements to inert */

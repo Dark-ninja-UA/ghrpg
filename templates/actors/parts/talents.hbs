@@ -31,6 +31,8 @@
         <div class="skill-name-row">
           <span class="skill-name">{{name}}</span>
           {{#if system.passive}}<span class="passive-tag">Passive</span>{{/if}}
+          {{#if system.attrTest.attribute}}<span class="attr-test-badge" title="{{localize 'GHRPG.Sheet.AttrTest'}}">{{localize (concat "GHRPG.AttributeAbbr." system.attrTest.attribute)}}{{#if (gte system.attrTest.bonus 0)}} +{{else}} {{/if}}{{system.attrTest.bonus}}</span>{{/if}}
+          {{#if system.upgradesTo}}<span class="upgrade-badge" title="{{localize 'GHRPG.Sheet.UpgradesTo'}} (Lvl {{system.upgradeLevel}})"><i class="fas fa-arrow-up"></i> {{system.upgradeLevel}}</span>{{/if}}
         </div>
         {{#if system.passive}}
         <div class="skill-actions-preview">
@@ -38,9 +40,9 @@
         </div>
         {{else}}
         <div class="skill-actions-preview">
-          <span class="action-primary"><strong>▶</strong> {{system.primaryAction}}</span>
+          <span class="action-primary"><strong>▶</strong> {{{glyphs system.primaryAction}}}</span>
           {{#if system.secondaryAction}}
-          <span class="action-secondary"><strong>▷</strong> {{system.secondaryAction}}</span>
+          <span class="action-secondary"><strong>▷</strong> {{{glyphs system.secondaryAction}}}</span>
           {{/if}}
         </div>
         {{/if}}
@@ -54,9 +56,12 @@
       {{!-- Controls --}}
       <div class="skill-controls">
         {{#unless system.passive}}
-        <button type="button" class="btn-sm btn-use" data-action="useTalent" title="Post talent to chat">
-          <i class="fas fa-play"></i> Use
-        </button>
+        <button type="button" class="btn-sm btn-use" data-action="useTalent" data-use-action="primary"
+                title="{{localize 'GHRPG.Use.UsePrimary'}}">▶</button>
+        {{#if system.secondaryAction}}
+        <button type="button" class="btn-sm btn-use" data-action="useTalent" data-use-action="secondary"
+                title="{{localize 'GHRPG.Use.UseSecondary'}}">▷</button>
+        {{/if}}
         {{/unless}}
         <button type="button" class="btn-icon" data-action="editItem" title="Edit"><i class="fas fa-pen"></i></button>
         <button type="button" class="btn-icon btn-danger" data-action="deleteItem" title="Delete"><i class="fas fa-trash"></i></button>

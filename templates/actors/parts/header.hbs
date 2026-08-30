@@ -13,17 +13,21 @@
       <div class="field-group">
         <label>{{localize "GHRPG.Sheet.Ancestry"}}</label>
         <select name="system.ancestry">
-          {{selectOptions ancestryOptions selected=system.ancestry}}
+          {{selectOptions ancestryOptions selected=selectedAncestryRef}}
         </select>
       </div>
       <div class="field-group">
         <label>{{localize "GHRPG.Sheet.Class"}}</label>
         <select name="system.class">
-          {{selectOptions classOptions selected=system.class}}
+          {{selectOptions classOptions selected=selectedClassRef}}
         </select>
       </div>
       <div class="field-group field-narrow">
-        <label>{{localize "GHRPG.Sheet.Level"}}</label>
+        <label>{{localize "GHRPG.Sheet.Level"}}
+          <a class="level-up-btn" data-action="levelUp" title="{{localize 'GHRPG.LevelUp.Tooltip'}}">
+            <i class="fas fa-arrow-up"></i>
+          </a>
+        </label>
         <input type="number" name="system.level" value="{{system.level}}" min="1" max="9" />
       </div>
       <div class="field-group">
@@ -36,7 +40,14 @@
     <div class="vitals-row">
       {{!-- HP --}}
       <div class="vital-block hp-block">
-        <label>{{localize "GHRPG.Sheet.HP"}}</label>
+        <label>{{localize "GHRPG.Sheet.HP"}}
+          {{#if selectedClass}}
+          <a class="hp-sync-btn {{#unless system.hpAuto}}hp-manual{{/unless}}" data-action="syncHpFromClass"
+             title="{{#if system.hpAuto}}{{localize 'GHRPG.Sheet.HPAutoOn'}}{{else}}{{localize 'GHRPG.Sheet.HPAutoOff'}}{{/if}}">
+            <i class="fas fa-rotate"></i>
+          </a>
+          {{/if}}
+        </label>
         <div class="hp-display">
           <input type="number" name="system.hp.value" value="{{system.hp.value}}" min="0" max="{{system.hp.max}}" class="hp-current" />
           <span class="hp-sep">/</span>

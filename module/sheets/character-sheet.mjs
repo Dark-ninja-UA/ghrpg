@@ -5,6 +5,10 @@
  */
 
 import { buildDeck, PERK_DEFINITIONS } from "../helpers/modifier-deck.mjs";
+import { resolveRefSync, sameRef } from "../helpers/uuid.mjs";
+import { LevelUpDialog } from "../apps/level-up-dialog.mjs";
+import { effectTagsHTML } from "../helpers/glyphs.mjs";
+import { BASE_DECK_REMOVABLE } from "../apps/perk-editor.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -23,6 +27,7 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
       useTalent:       GHRPGCharacterSheet._onUseTalent,
       togglePrepared:  GHRPGCharacterSheet._onTogglePrepared,
       recoverSkill:    GHRPGCharacterSheet._onRecoverSkill,
+      syncHpFromClass: GHRPGCharacterSheet._onSyncHpFromClass,
       quickBreath:     GHRPGCharacterSheet._onQuickBreath,
       fullRest:        GHRPGCharacterSheet._onFullRest,
       toggleCondition: GHRPGCharacterSheet._onToggleCondition,
@@ -44,6 +49,10 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
       togglePerk:         GHRPGCharacterSheet._onTogglePerk,
       editImage:          GHRPGCharacterSheet._onEditImage,
       configureToken:     GHRPGCharacterSheet._onConfigureToken,
+      levelUp:            GHRPGCharacterSheet._onLevelUp,
+      attrPlus:           GHRPGCharacterSheet._onAttrPlus,
+      attrMinus:          GHRPGCharacterSheet._onAttrMinus,
+      togglePerkDetail:   GHRPGCharacterSheet._onTogglePerkDetail,
     }
   };
 
@@ -146,14 +155,20 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
 
     if (isAncestry || isClass) {
       const field     = isAncestry ? "ancestry" : "class";
-      const oldId     = this.actor.system[field] ?? "";
-      const newId     = value ?? "";
+      const oldRef    = this.actor.system[field] ?? "";
+      const newRef    = value ?? "";
       await this.actor.update({ [name]: value });
-      if (oldId !== newId) {
-        await this.actor.syncSourceItems(field, oldId, newId);
+      // sameRef so a pre-0.2.20 bare id re-saved as its own UUID does not re-sync
+      if (!sameRef(oldRef, newRef)) {
+        await this.actor.syncSourceItems(field, oldRef, newRef);
+        if (isClass) await this.actor.applyClassHp();
       }
+    } else if (name === "system.hp.max") {
+      // Manual max-HP edit takes the character off class-auto HP
+      await this.actor.update({ [name]: value, "system.hpAuto": false });
     } else {
       await this.actor.update({ [name]: value });
+      if (name === "system.level") await this.actor.applyClassHp();
     }
   }
 
@@ -163,12 +178,21 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     const system  = actor.system;
 
     const ATTR_KEYS = ["cunning","finesse","grit","intuition","logic","understanding"];
-    const attributes = ATTR_KEYS.map(key => ({
-      key,
-      label: game.i18n.localize(`GHRPG.Attributes.${key}`) || key,
-      abbr:  game.i18n.localize(`GHRPG.AttributeAbbr.${key}`) || key.slice(0,2).toUpperCase(),
-      value: system.attributes?.[key]?.value ?? 0
-    }));
+    const attrCap    = system.attributeCap ?? 3;
+    const pointsLeft = system.attributePointsLeft ?? 0;
+    const attributes = ATTR_KEYS.map(key => {
+      const attr = system.attributes?.[key] ?? {};
+      const base = attr.base ?? 0, spent = attr.spent ?? 0, value = attr.value ?? 0;
+      return {
+        key,
+        label: game.i18n.localize(`GHRPG.Attributes.${key}`) || key,
+        abbr:  game.i18n.localize(`GHRPG.AttributeAbbr.${key}`) || key.slice(0,2).toUpperCase(),
+        base, spent, value,
+        canPlus:  pointsLeft > 0 && value < attrCap,
+        canMinus: spent > 0,
+        atCap:    value >= attrCap,
+      };
+    });
 
     const positiveKeys = ["invisible","regenerate","safeguard","strengthen","ward"];
     const negativeKeys = ["immobilize","muddle","pacify","poison","stun","wound"];
@@ -198,12 +222,37 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     const topDiscard = discard.length ? discard[discard.length - 1] : null;
     const lastDrawn  = system.modifierDeck?.lastDrawn ?? null;
 
-    // Group deck cards by label for the composition view
+    // Where a card came from. Grouping has to include this: a +4/+1 granted by a perk is
+    // not the same row as the base +4/+1, and merging them hides what a perk actually did.
+    const classPerkDefs = resolveRefSync(system.class)?.system?.perks ?? [];
+    const perkLabelById = new Map(classPerkDefs.map(p => [p.id, p.label]));
+    const cardOrigin = (card) => {
+      if (card.type === "bless" || card.type === "curse") return { origin: "blessing" };
+      if (card.perkId) return { origin: "perk", perkLabel: perkLabelById.get(card.perkId) ?? card.perkId };
+      if (card.custom) return { origin: "custom" };
+      return { origin: "base" };
+    };
+    const decorate = (card) => {
+      const o = cardOrigin(card);
+      return {
+        ...card, ...o,
+        isBase:    o.origin === "base",
+        isPerk:    o.origin === "perk",
+        isCustom:  o.origin === "custom",
+        effectsHtml: effectTagsHTML(card.effects),
+        hasDetail: !!(card.effects?.length || card.flavor),
+      };
+    };
+
+    // Group deck cards for the composition view — by label AND origin/detail, so perk and
+    // custom cards stay visible as their own rows instead of folding into the base ones.
     const compMap = new Map();
     for (const card of deck) {
-      const key = card.label;
+      const d   = decorate(card);
+      const key = [d.label, d.origin, d.perkLabel ?? "", d.flavor ?? "",
+                   (card.effects ?? []).map(e => `${e.type}${e.value ?? ""}`).join(",")].join("|");
       if (compMap.has(key)) compMap.get(key).count++;
-      else compMap.set(key, { ...card, count: 1 });
+      else compMap.set(key, { ...d, count: 1 });
     }
     const deckComposition = [...compMap.values()].sort((a, b) => {
       if (a.type === "null") return -1;
@@ -227,7 +276,7 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     });
 
     // Discard pile ordered newest-first for display
-    const discardList = [...discard].reverse();
+    const discardList = [...discard].reverse().map(decorate);
 
     const removedDefaults = system.modifierDeck?.removedDefaults ?? [];
 
@@ -247,22 +296,24 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     // Build ancestry options dynamically from world Ancestry items
     const ancestryItems = game.items.filter(i => i.type === "ancestry").sort((a,b) => a.name.localeCompare(b.name));
     const ancestryOptions = { "": "— Select Ancestry —" };
-    for (const a of ancestryItems) ancestryOptions[a.id] = a.name;
+    for (const a of ancestryItems) ancestryOptions[a.uuid] = a.name;
 
-    // Resolve selected ancestry item for skills tab
-    const selectedAncestry = system.ancestry ? game.items.get(system.ancestry) : null;
+    // Resolve selected ancestry item for skills tab. Stored value may be a pre-0.2.20
+    // bare id, so the select is fed the resolved UUID to keep the option matching.
+    const selectedAncestry = resolveRefSync(system.ancestry);
+    const selectedAncestryRef = selectedAncestry?.uuid ?? system.ancestry ?? "";
     const ancestrySkillIds  = selectedAncestry?.system?.skillIds  ?? [];
     const ancestryTalentIds = selectedAncestry?.system?.talentIds ?? [];
     // Build class options dynamically from world Class items
     const classItems   = game.items.filter(i => i.type === "class").sort((a,b) => a.name.localeCompare(b.name));
     const classOptions = { "": "— Select Class —" };
-    for (const c of classItems) classOptions[c.id] = c.name;
+    for (const c of classItems) classOptions[c.uuid] = c.name;
 
     // Resolve selected class item for skills tab filtering (future use)
-    const selectedClass      = system.class ? game.items.get(system.class) : null;
+    const selectedClass      = resolveRefSync(system.class);
+    const selectedClassRef   = selectedClass?.uuid ?? system.class ?? "";
     const classSkillIds      = selectedClass?.system?.skillIds  ?? [];
     const classTalentIds     = selectedClass?.system?.talentIds ?? [];
-    const classStartingAttrs = selectedClass?.system?.startingAttributes ?? null;
 
     // Perk calculations
     const rawPerks       = system.perks ?? [];  // [{perkId, count}] or legacy []
@@ -272,11 +323,32 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     const usedPerkPoints  = rawPerks.reduce((sum, p) => sum + (p.count ?? 1), 0);
     const availablePerkPoints = totalPerkPoints - usedPerkPoints;
 
-    // Build perk list from selected class with taken counts
-    const classPerks = (selectedClass?.system?.perks ?? []).map(p => ({
-      ...p,
-      takenCount: rawPerks.find(rp => rp.perkId === p.id)?.count ?? 0,
-    }));
+    // Build perk list from selected class with taken counts, plus a plain-language
+    // breakdown of what the perk does to the deck — without it a perk cannot be verified.
+    const baseCardLabel = new Map(BASE_DECK_REMOVABLE.map(c => [c.id, c.label]));
+    const classPerks = (selectedClass?.system?.perks ?? []).map(p => {
+      const removes = (p.removeCards ?? []).map(id => ({
+        id, label: baseCardLabel.get(id) ?? id, unknown: !baseCardLabel.has(id),
+      }));
+      const adds = (p.addCards ?? []).map(c => {
+        const atk  = Number(c.atkMod  ?? 0);
+        const attr = Number(c.attrMod ?? 0);
+        return {
+          label: `${atk >= 0 ? "+" : ""}${atk} / ${attr >= 0 ? "+" : ""}${attr}`,
+          flavor: c.flavor ?? "",
+          effectsHtml: effectTagsHTML(c.effects),
+        };
+      });
+      return {
+        ...p,
+        takenCount: rawPerks.find(rp => rp.perkId === p.id)?.count ?? 0,
+        removes, adds,
+        removeCount: removes.length,
+        addCount:    adds.length,
+        netCards:    adds.length - removes.length,
+        hasDetail:   removes.length > 0 || adds.length > 0,
+      };
+    });
     const factionOptions  = ["","keepers","guild","freebooters","shields","sect","university","robins"];
 
     const activeTab = this.tabGroups.sheet ?? "stats";
@@ -303,9 +375,14 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
       activeTab,
       tabs,
       ancestryOptions, classOptions, factionOptions,
-      selectedAncestry, ancestrySkillIds, ancestryTalentIds,
-      selectedClass, classSkillIds, classTalentIds, classStartingAttrs,
+      selectedAncestry, selectedAncestryRef, ancestrySkillIds, ancestryTalentIds,
+      selectedClass, selectedClassRef, classSkillIds, classTalentIds,
       classPerks, basePerkPoints, totalPerkPoints, usedPerkPoints, availablePerkPoints,
+      attrPointsTotal: system.attributePointsTotal ?? 0,
+      attrPointsUsed:  system.attributePointsUsed ?? 0,
+      attrPointsLeft:  pointsLeft,
+      attrCap,
+      attrOverspent:   pointsLeft < 0,
       isOwner: actor.isOwner,
       isGM:    game.user.isGM,
       hpPct:   Math.round((system.hp.value / (system.hp.max || 1)) * 100),
@@ -349,7 +426,10 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
 
   static async _onDrawCard(event, target) {
     const mode = target.dataset.mode ?? "normal";
-    await this.actor.drawModifierCard(mode);
+    // A bare draw used to be visible only to whoever clicked it — post it so the table
+    // sees the result. Attribute tests and attacks post their own cards already.
+    const result = await this.actor.drawModifierCard(mode);
+    if (result) await this.actor.postModifierDraw(result);
     this.render();
   }
 
@@ -366,13 +446,13 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
   static async _onUseSkill(event, target) {
     const item = this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
     if (!item) return;
-    await item.useSkill();
+    await item.useSkill({ action: target.dataset.useAction ?? "primary" });
     this.render();
   }
 
   static async _onUseTalent(event, target) {
     const item = this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
-    if (item) await item.useTalent();
+    if (item) await item.useTalent({ action: target.dataset.useAction ?? "primary" });
   }
 
   static async _onTogglePrepared(event, target) {
@@ -405,7 +485,12 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
   static async _onRecoverSkill(event, target) {
     const item = this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
     if (!item) return;
-    await item.update({ "system.expended": false, "system.lost": false });
+    await item.update({ "system.expended": false });
+    this.render();
+  }
+
+  static async _onSyncHpFromClass(event, target) {
+    await this.actor.applyClassHp({ force: true });
     this.render();
   }
 
@@ -446,13 +531,37 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     await item.delete();
   }
 
+  /** Expand/collapse a perk's "what it does" panel. Purely visual — no re-render, so
+   *  the open state survives until the sheet itself re-renders. */
+  static async _onTogglePerkDetail(event, target) {
+    const entry  = target.closest(".perk-entry");
+    const detail = entry?.querySelector(".perk-detail");
+    if (!detail) return;
+    const open = detail.style.display !== "none";
+    detail.style.display = open ? "none" : "";
+    target.querySelector("i")?.classList.toggle("fa-chevron-right", open);
+    target.querySelector("i")?.classList.toggle("fa-chevron-down", !open);
+  }
+
+  static async _onAttrPlus(event, target) {
+    await this.actor.spendAttributePoint(target.dataset.attribute, +1);
+  }
+
+  static async _onAttrMinus(event, target) {
+    await this.actor.spendAttributePoint(target.dataset.attribute, -1);
+  }
+
+  static async _onLevelUp(event, target) {
+    LevelUpDialog.open(this.actor);
+  }
+
   static async _onTogglePerk(event, target) {
     const perkId   = target.dataset.perkId;
     const slot     = Number(target.dataset.perkSlot); // 0-based slot index
     if (!perkId) return;
 
     // Get class perk definition
-    const selectedClass = this.actor.system.class ? game.items.get(this.actor.system.class) : null;
+    const selectedClass = resolveRefSync(this.actor.system.class);
     const perkDef = selectedClass?.system?.perks?.find(p => p.id === perkId);
     if (!perkDef) return;
 

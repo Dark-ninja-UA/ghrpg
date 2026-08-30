@@ -9,8 +9,32 @@ import {
   BASE_DECK_TEMPLATE,
   addBless, addCurse, resolveDrawMode,
   formatAtkMod, formatAttrMod,
-  endOfRoundMaintenance, CARD_TYPE
+  endOfRoundMaintenance, CARD_TYPE, PERK_DEFINITIONS
 } from "../helpers/modifier-deck.mjs";
+import { resolveRef, resolveRefSync, sameRef } from "../helpers/uuid.mjs";
+import { enrichGlyphText } from "../helpers/glyphs.mjs";
+
+/**
+ * Leveling Guide, rulebook p.120.
+ * Points are the running total a character may have distributed by that level
+ * ("Mercenaries gain 1 additional Attribute point each time they gain a level"),
+ * and the cap applies to the resulting Attribute score — class base included:
+ * "this does not bring any Attribute above 3" / "cannot bring any Attribute above
+ * the maximum at each level".
+ */
+export const ATTR_POINTS_BY_LEVEL = [6, 7, 8, 9, 10, 11, 12, 13, 14];
+export const ATTR_MAX_BY_LEVEL    = [3, 3, 4, 4, 5, 5, 6, 6, 7];
+export const ATTR_KEYS = ["cunning", "finesse", "grit", "intuition", "logic", "understanding"];
+
+/** How many points a character of this level may have distributed in total. */
+export function attributeBudget(level) {
+  return ATTR_POINTS_BY_LEVEL[Math.clamp(level ?? 1, 1, 9) - 1];
+}
+
+/** Highest a single Attribute score may reach at this level. */
+export function attributeCap(level) {
+  return ATTR_MAX_BY_LEVEL[Math.clamp(level ?? 1, 1, 9) - 1];
+}
 
 export class GHRPGActor extends Actor {
 
@@ -37,10 +61,22 @@ export class GHRPGActor extends Actor {
     // Clamp HP
     system.hp.value = Math.clamp(system.hp.value, 0, system.hp.max);
 
-    // Total attribute scores (base value, will be modified by bonuses)
+    // Attribute score = class base + points the player distributed. Base is read live
+    // from the class rather than stored, so editing the class updates every character
+    // and swapping classes never disturbs the player's own allocation.
+    // game.items may not exist yet during the first prepare pass — fall back to 0.
+    const classAttrs = resolveRefSync(system.class)?.system?.startingAttributes ?? {};
     for (const [key, attr] of Object.entries(system.attributes)) {
+      attr.base  = Number(classAttrs[key]) || 0;
+      attr.spent = Math.max(0, Number(attr.spent) || 0);
+      attr.value = attr.base + attr.spent;
       attr.total = Math.clamp(attr.value, 0, 7);
     }
+    system.attributePointsTotal = attributeBudget(system.level);
+    system.attributePointsUsed  = Object.values(system.attributes)
+      .reduce((n, a) => n + a.spent, 0);
+    system.attributePointsLeft  = system.attributePointsTotal - system.attributePointsUsed;
+    system.attributeCap         = attributeCap(system.level);
 
     // Initialise modifier deck on first load if empty
     if (!system.modifierDeck?.deck?.length && !system.modifierDeck?.discard?.length) {
@@ -165,8 +201,9 @@ export class GHRPGActor extends Actor {
     const md       = this.system.modifierDeck ?? {};
     const perks    = this.system.perks ?? [];
 
-    // Start from a fresh base deck (respecting removedDefaults)
-    let deck = buildDeck(perks);
+    // Start from a pristine base deck. Perk-granted cards are NOT regenerated here —
+    // they are carried over below, so their effects, flavor and ids survive.
+    let deck = buildDeck();
 
     // Re-apply any permanently removed default cards
     const removedDefaults = md.removedDefaults ?? [];
@@ -174,14 +211,32 @@ export class GHRPGActor extends Actor {
       deck = deck.filter(c => c.id !== removed.id);
     }
 
-    // Collect all bless/curse/custom cards from both draw pile and discard
+    // A perk that removed base cards must keep them removed. Rebuilding from the template
+    // handed those cards back, which is why a manual reshuffle used to undo perks.
+    const classPerkDefs = resolveRefSync(this.system.class)?.system?.perks ?? [];
+    for (const taken of perks) {
+      const def = classPerkDefs.find(p => p.id === taken.perkId)
+                ?? PERK_DEFINITIONS[taken.perkId];              // legacy built-in perks
+      if (!def) continue;
+      const removeIds = def.removeCards ?? def.remove ?? [];
+      for (let n = 0; n < (taken.count ?? 1); n++) {
+        for (const removeId of removeIds) {
+          const idx = deck.findIndex(c => c.id === removeId);
+          if (idx !== -1) deck.splice(idx, 1);
+        }
+      }
+    }
+
+    // Cards that exist only in deck state — perk-granted, custom, bless, curse — are
+    // carried across the reshuffle rather than rebuilt.
     const allCards = [...(md.deck ?? []), ...(md.discard ?? [])];
     const blessCards  = allCards.filter(c => c.type === CARD_TYPE.BLESS);
     const curseCards  = allCards.filter(c => c.type === CARD_TYPE.CURSE);
     const customCards = allCards.filter(c => c.custom === true);
+    const perkCards   = allCards.filter(c => c.perkId && !c.custom);
 
     // Merge them back in and shuffle
-    deck = shuffleArray([...deck, ...blessCards, ...curseCards, ...customCards]);
+    deck = shuffleArray([...deck, ...perkCards, ...blessCards, ...curseCards, ...customCards]);
 
     await this.update({
       "system.modifierDeck.deck":       deck,
@@ -522,6 +577,7 @@ export class GHRPGActor extends Actor {
     ${hexBadge}
   </div>
   ${effectsBlock ? `<div class="chat-card-effects">${effectsBlock}</div>` : ""}
+  ${this._cardFlavorBlock(resolved)}
 </div>`;
 
     // Special notes
@@ -595,6 +651,7 @@ export class GHRPGActor extends Actor {
     ${hexBadge}
   </div>
   ${effectsBlock ? `<div class="chat-card-effects">${effectsBlock}</div>` : ""}
+  ${this._cardFlavorBlock(resolved)}
 </div>`;
 
     // Special type note
@@ -625,6 +682,73 @@ export class GHRPGActor extends Actor {
 </div>`.trim();
   }
 
+  /**
+   * A card's own flavor text, ready for a chat card.
+   * Perk cards often carry their rule as prose ("suffer damage 2 to add +2 attack") rather
+   * than as a structured effect, so it has to be shown wherever the card is shown —
+   * otherwise the player draws it and never learns the option exists.
+   * Run through the glyph enricher: it escapes the text and resolves any [shortcodes].
+   */
+  _cardFlavorBlock(card) {
+    const flavor = card?.flavor?.trim();
+    return flavor ? `<div class="chat-card-flavor">${enrichGlyphText(flavor)}</div>` : "";
+  }
+
+  /** Chat card for a plain modifier draw (no attribute test / attack behind it). */
+  async postModifierDraw({ resolved, drawn, mode }) {
+    const cardType  = resolved.type;
+    const atkModStr = formatAtkMod(resolved.atkMod);
+    const attrMod   = resolved.attrMod ?? 0;
+
+    const modeBadge = mode !== "normal"
+      ? `<div class="chat-mode-badge ${mode === "advantage" ? "mode-adv" : "mode-dis"}">${mode === "advantage" ? '<i class="fas fa-angles-up"></i> Advantage' : '<i class="fas fa-angles-down"></i> Disadvantage'}</div>`
+      : "";
+
+    let drawnRow = "";
+    if (drawn.length > 1) {
+      drawnRow = `<div class="chat-drawn-row">` + drawn.map(c => {
+        const applied = c.id === resolved.id;
+        const label   = c.type === "normal"
+          ? `${formatAtkMod(c.atkMod)} / ${(c.attrMod ?? 0) >= 0 ? "+" : ""}${c.attrMod ?? 0}`
+          : (c.label ?? c.type);
+        return `<span class="chat-drawn-mini ${this._cardCssClass(c)}${applied ? " applied" : ""}">${label}${applied ? " ✓" : ""}</span>`;
+      }).join("") + `</div>`;
+    }
+
+    let circleInner = `<span class="chat-atk-val">${atkModStr}</span>`;
+    let hexBadge    = `<div class="chat-hex"><span class="chat-attr-val">${attrMod >= 0 ? "+" : ""}${attrMod}</span></div>`;
+    if (cardType === "null")          { circleInner = `<span class="chat-atk-val">✕</span>`;  hexBadge = ""; }
+    else if (cardType === "critical") { circleInner = `<span class="chat-atk-val">×2</span>`; hexBadge = ""; }
+    else if (cardType === "bless")    { circleInner = `<span class="chat-atk-val"><i class="fas fa-person"></i></span>`; hexBadge = ""; }
+    else if (cardType === "curse")    { circleInner = `<span class="chat-atk-val"><i class="fas fa-bolt"></i></span>`;   hexBadge = ""; }
+
+    const effectsBlock = this._buildEffectsBlock(resolved.effects ?? [], cardType);
+    const specialNote = {
+      bless:    `<div class="roll-special bless"><i class="fas fa-person"></i> BLESS — Auto-success</div>`,
+      curse:    `<div class="roll-special curse"><i class="fas fa-bolt"></i> CURSE — Critical Failure</div>`,
+      null:     `<div class="roll-special null">✕ MISS — Critical Failure!</div>`,
+      critical: `<div class="roll-special critical">★ CRITICAL SUCCESS!</div>`,
+    }[cardType] ?? "";
+
+    const content = `
+<div class="ghrpg chat-roll">
+  <h3 class="roll-title">${game.i18n.localize("GHRPG.Roll.DrawTitle")}</h3>
+  ${modeBadge}${drawnRow}
+  <div class="chat-mod-card chat-card-${cardType}">
+    <div class="chat-card-circle chat-circle-${cardType}">${circleInner}</div>
+    <div class="chat-card-footer">
+      <div class="chat-card-portrait"><img src="${this.img}" /></div>
+      ${hexBadge}
+    </div>
+    ${effectsBlock ? `<div class="chat-card-effects">${effectsBlock}</div>` : ""}
+    ${this._cardFlavorBlock(resolved)}
+  </div>
+  ${specialNote}
+</div>`.trim();
+
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this }), content });
+  }
+
   _cardCssClass(card) {
     const map = {
       null:     "card-null",
@@ -648,16 +772,18 @@ export class GHRPGActor extends Actor {
    * Sync skills and talents from a source item (ancestry or class) onto this actor.
    * Called when system.ancestry or system.class changes.
    *
-   * @param {string} field        - "ancestry" or "class"
-   * @param {string} oldSourceId  - previous item id (or "")
-   * @param {string} newSourceId  - new item id (or "")
+   * References may be UUIDs or (pre-0.2.20) bare world-item ids — both resolve.
+   *
+   * @param {string} field         - "ancestry" or "class"
+   * @param {string} oldSourceRef  - previous item reference (or "")
+   * @param {string} newSourceRef  - new item reference (or "")
    */
-  async syncSourceItems(field, oldSourceId, newSourceId) {
+  async syncSourceItems(field, oldSourceRef, newSourceRef) {
     // 1. Remove items tagged with the old source
-    if (oldSourceId) {
+    if (oldSourceRef) {
       const toRemove = this.items.filter(i =>
         (i.type === "skill" || i.type === "talent") &&
-        i.system.sourceId === oldSourceId
+        sameRef(i.system.sourceId, oldSourceRef)
       );
       if (toRemove.length) {
         await this.deleteEmbeddedDocuments("Item", toRemove.map(i => i.id));
@@ -665,29 +791,36 @@ export class GHRPGActor extends Actor {
     }
 
     // 2. Add items from the new source
-    if (newSourceId) {
-      const sourceItem = game.items.get(newSourceId);
-      if (!sourceItem) return;
+    if (newSourceRef) {
+      const sourceItem = await resolveRef(newSourceRef);
+      if (!sourceItem) {
+        ui.notifications.warn(game.i18n.format("GHRPG.Notify.SourceUnresolved", { ref: newSourceRef }));
+        return;
+      }
+      const sourceUuid = sourceItem.uuid ?? newSourceRef;
 
-      const skillIds  = sourceItem.system.skillIds  ?? [];
-      const talentIds = sourceItem.system.talentIds ?? [];
-      const allIds    = [...skillIds, ...talentIds];
+      // Only the flat lists are granted on assignment — those are the level-1 items.
+      // system.progression holds levels 2-9 and is deliberately not synced here; it is
+      // the structure a future level-up flow reads, not something handed out up front.
+      const skillRefs  = sourceItem.system.skillIds  ?? [];
+      const talentRefs = sourceItem.system.talentIds ?? [];
+      const allRefs    = [...skillRefs, ...talentRefs];
 
       const toCreate = [];
-      for (const id of allIds) {
-        const worldItem = game.items.get(id);
-        if (!worldItem) continue;
+      const broken   = [];
+      for (const ref of allRefs) {
+        const sourceDoc = await resolveRef(ref);
+        if (!sourceDoc) { broken.push(ref); continue; }
 
         // Skip if name already exists on this actor
-        const exists = this.items.some(i => i.name === worldItem.name);
+        const exists = this.items.some(i => i.name === sourceDoc.name);
         if (exists) continue;
 
-        const data = worldItem.toObject();
-        data.system.sourceId = newSourceId;
+        const data = sourceDoc.toObject();
+        data.system.sourceId = sourceUuid;
         // Auto-set sourceType based on which list the skill came from
         if (data.type === "skill" || data.type === "talent") {
-          if (skillIds.includes(id))  data.system.sourceType = field;   // "ancestry" or "class"
-          if (talentIds.includes(id)) data.system.sourceType = field;
+          data.system.sourceType = field;   // "ancestry" or "class"
         }
         toCreate.push(data);
       }
@@ -699,12 +832,73 @@ export class GHRPGActor extends Actor {
       ui.notifications.info(
         `${this.name}: synced ${toCreate.length} item(s) from ${sourceItem.name}.`
       );
+      if (broken.length) {
+        ui.notifications.warn(
+          game.i18n.format("GHRPG.Notify.BrokenLinks", { name: sourceItem.name, count: broken.length })
+        );
+        console.warn(`GHRPG | ${sourceItem.name}: unresolved item references`, broken);
+      }
     }
   }
 
-  /** Quick Breath: recover expended (non-lost) skills */
+  /**
+   * Move one point into or out of an Attribute, refusing anything the rules disallow.
+   * @param {string} key    - attribute key
+   * @param {number} delta  - +1 or -1
+   */
+  async spendAttributePoint(key, delta) {
+    if (this.type !== "character") return;
+    const attr = this.system.attributes?.[key];
+    if (!attr) return;
+    const spent = attr.spent ?? 0;
+
+    if (delta > 0) {
+      if (this.system.attributePointsLeft <= 0) {
+        ui.notifications.warn(game.i18n.localize("GHRPG.Attr.NoPointsLeft"));
+        return;
+      }
+      if (attr.value >= this.system.attributeCap) {
+        ui.notifications.warn(game.i18n.format("GHRPG.Attr.AtCap", { cap: this.system.attributeCap }));
+        return;
+      }
+    } else if (spent <= 0) {
+      // The class base is not the player's to give back.
+      ui.notifications.warn(game.i18n.localize("GHRPG.Attr.BaseLocked"));
+      return;
+    }
+
+    await this.update({ [`system.attributes.${key}.spent`]: Math.max(0, spent + Math.sign(delta)) });
+  }
+
+  /**
+   * Apply class-defined max HP for the actor's current level.
+   * Respects manual override: does nothing while hpAuto is off, unless forced.
+   * @param {object}  [options]
+   * @param {boolean} [options.force] - re-enable auto mode and pull the value now
+   */
+  async applyClassHp({ force = false } = {}) {
+    if (this.type !== "character") return;
+    if (!force && this.system.hpAuto === false) return;
+    const cls = resolveRefSync(this.system.class);
+    const arr = cls?.system?.hpByLevel;
+    if (!Array.isArray(arr) || !arr.length) return;
+    const lvl = Math.clamp(this.system.level ?? 1, 1, 9);
+    const max = Number(arr[lvl - 1]);
+    if (!Number.isFinite(max) || max <= 0) return;
+    const updates = {};
+    if (force && this.system.hpAuto === false) updates["system.hpAuto"] = true;
+    if (max !== this.system.hp.max) {
+      updates["system.hp.max"] = max;
+      if (this.system.hp.value > max) updates["system.hp.value"] = max;
+    }
+    if (Object.keys(updates).length) await this.update(updates);
+  }
+
+  /** Quick Breath: recover expended skills. A skill actually lost needs a Full Rest. */
   async quickBreath() {
-    const items = this.items.filter(i => i.type === "skill" && i.system.expended && !i.system.lost);
+    const items = this.items.filter(i =>
+      i.type === "skill" && i.system.expended && !i.system.lost
+    );
     const updates = items.map(i => ({ _id: i.id, "system.expended": false }));
     if (updates.length) await this.updateEmbeddedDocuments("Item", updates);
     ui.notifications.info(`${this.name}: ${game.i18n.localize("GHRPG.Sheet.QuickBreath")} — ${updates.length} ${game.i18n.localize("GHRPG.Sheet.SkillExpended").toLowerCase()}`);
@@ -712,7 +906,7 @@ export class GHRPGActor extends Actor {
 
   /** Full Rest: recover ALL skills including lost, reshuffle deck, set HP to max */
   async fullRest() {
-    // Recover all skills
+    // Recover all skills, including the ones that were lost
     const skills = this.items.filter(i => i.type === "skill");
     const updates = skills.map(i => ({ _id: i.id, "system.expended": false, "system.lost": false }));
     if (updates.length) await this.updateEmbeddedDocuments("Item", updates);

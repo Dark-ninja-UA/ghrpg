@@ -14,7 +14,9 @@ import { buildDeck }            from "./helpers/modifier-deck.mjs";
 import { ElementTracker }       from "./apps/element-tracker.mjs";
 import { GMDeckApp }            from "./apps/gm-deck.mjs";
 import { PerkEditorDialog }     from "./apps/perk-editor.mjs";
-import { registerCombatHooks }   from "./apps/combat-tracker.mjs";
+import { registerCombatHooks, openPlanningDialogForActor } from "./apps/combat-tracker.mjs";
+import { toUuid }                from "./helpers/uuid.mjs";
+import { registerGlyphEnricher } from "./helpers/glyphs.mjs";
 
 /* ─────────────────────────────────────────
    Hooks.once("init")
@@ -73,9 +75,17 @@ Hooks.once("init", () => {
   // ── Handlebars helpers ────────────────────────────────────────
   registerHandlebarsHelpers();
 
+  // ── Power-text shortcodes ([fire], [wound], [heal 2]) ────────
+  registerGlyphEnricher();
+
   // ── Element Tracker world setting ────────────────────────────
   ElementTracker.registerSettings();
   GMDeckApp.registerSettings();
+
+  // ── Migration bookkeeping ────────────────────────────────────
+  game.settings.register("ghrpg", "systemMigrationVersion", {
+    scope: "world", config: false, type: String, default: ""
+  });
 
   // ── Pre-load templates ────────────────────────────────────────
   const templates = [
@@ -88,9 +98,12 @@ Hooks.once("init", () => {
     "systems/ghrpg/templates/actors/parts/biography.hbs",
     "systems/ghrpg/templates/actors/npc-sheet.hbs",
     "systems/ghrpg/templates/items/item-sheet.hbs",
+    "systems/ghrpg/templates/items/parts/progression.hbs",
+    "systems/ghrpg/templates/items/parts/glyph-palette.hbs",
     "systems/ghrpg/templates/apps/element-tracker.hbs",
     "systems/ghrpg/templates/apps/gm-deck.hbs",
     "systems/ghrpg/templates/apps/perk-editor.hbs",
+    "systems/ghrpg/templates/apps/level-up.hbs",
     "systems/ghrpg/templates/apps/planning-dialog.hbs",
   ];
   loadTemplates(templates);
@@ -102,9 +115,142 @@ Hooks.once("init", () => {
    Hooks.once("ready")
    Post-init, world ready.
 ───────────────────────────────────────── */
-Hooks.once("ready", () => {
+Hooks.once("ready", async () => {
   console.log("GHRPG | World ready.");
+  ElementTracker.registerSocket();
+  if (game.user.isGM) await migrateWorld();
 });
+
+/* ─────────────────────────────────────────
+   World data migration (version-gated, GM only)
+───────────────────────────────────────── */
+async function migrateWorld() {
+  // Each entry is one migration step, gated on its own version so a world that already
+  // ran an earlier step is never put through it twice.
+  const STEPS  = ["0.2.19", "0.2.20", "0.2.24", "0.2.26", "0.2.27"];
+  const stored = game.settings.get("ghrpg", "systemMigrationVersion") || "0.0.0";
+  const pending = STEPS.filter(v => foundry.utils.isNewerVersion(v, stored));
+  if (!pending.length) return;
+  const needs = v => pending.includes(v);
+  console.log(`GHRPG | Migrating world data (${stored} → ${game.system.version}); steps: ${pending.join(", ")}`);
+  let migrated = 0;
+
+  // 0.2.19: skill lost/noExpend booleans → lostOn/expendOn strings.
+  // NB: template.json defaults are merged into _source, so key off the LEGACY
+  // fields (template no longer defines them — they only exist in stored data).
+  const legacyItemUpdate = (item) => {
+    const src = item._source.system ?? {};
+    const u = {};
+    if (!needs("0.2.19")) return u;
+    if (item.type === "skill") {
+      if (src.lost === true)          u["system.lostOn"]   = "both";
+      if (src.noExpend === true)      u["system.expendOn"] = "none";
+      if (src.lost     !== undefined) u["system.-=lost"]     = null;
+      if (src.noExpend !== undefined) u["system.-=noExpend"] = null;
+    }
+    if (item.type === "talent") {
+      if (src.noExpend !== undefined) u["system.-=noExpend"] = null;
+    }
+    return u;
+  };
+
+  // 0.2.20: bare world-item ids → UUIDs, so links survive a move into a compendium.
+  // Ids that no longer resolve are left alone; the sheets render them as broken links.
+  const uuidListUpdate = (item) => {
+    const u = {};
+    if (!needs("0.2.20")) return u;
+    if (item.type !== "class" && item.type !== "ancestry") return u;
+    for (const field of ["skillIds", "talentIds"]) {
+      const cur = item.system?.[field] ?? [];
+      const next = cur.map(toUuid);
+      if (next.some((v, i) => v !== cur[i])) u[`system.${field}`] = next;
+    }
+    return u;
+  };
+
+  // Skill elements reached their current shape in two moves, and a world can arrive
+  // needing either or both — so this reads whatever shape is stored and writes the final
+  // one, instead of two steps fighting over the same key in one update.
+  //   pre-0.2.26 : elements: ["fire"]                      (flat, what the power creates)
+  //   0.2.26     : elements: { infuse, consume }           (whole skill)
+  //   0.2.27     : elements: { primary: {...}, secondary: {...} }   (per action)
+  // Older data described the skill as a whole; its primary action is the sensible home.
+  const elementsUpdate = (item) => {
+    const u = {};
+    if (!needs("0.2.26") && !needs("0.2.27")) return u;
+    if (item.type !== "skill") return u;
+    const src   = item._source.system?.elements;
+    const empty = () => ({ infuse: [], consume: [] });
+
+    if (Array.isArray(src)) {
+      // An array is replaced wholesale; there are no stale keys to clear.
+      u["system.elements"] = { primary: { infuse: [...src], consume: [] }, secondary: empty() };
+    } else if (src && (Array.isArray(src.infuse) || Array.isArray(src.consume))) {
+      // Write the new branches by path and delete the old keys separately — assigning
+      // system.elements as a whole would merge, leaving infuse/consume behind.
+      u["system.elements.primary"]   = { infuse: [...(src.infuse ?? [])], consume: [...(src.consume ?? [])] };
+      u["system.elements.secondary"] = empty();
+      u["system.elements.-=infuse"]  = null;
+      u["system.elements.-=consume"] = null;
+    }
+    return u;
+  };
+
+  const uuidSourceUpdate = (item) => {
+    const u = {};
+    if (!needs("0.2.20")) return u;
+    if (item.type !== "skill" && item.type !== "talent") return u;
+    const cur = item.system?.sourceId ?? "";
+    if (!cur) return u;
+    const next = toUuid(cur);
+    if (next !== cur) u["system.sourceId"] = next;
+    return u;
+  };
+
+  // World items
+  for (const item of game.items) {
+    const u = { ...legacyItemUpdate(item), ...uuidListUpdate(item), ...uuidSourceUpdate(item), ...elementsUpdate(item) };
+    if (Object.keys(u).length) { await item.update(u); migrated++; }
+  }
+
+  // Actors: own class/ancestry references, embedded items, auto-HP freeze
+  for (const actor of game.actors) {
+    const itemUpdates = actor.items
+      .map(i => ({ _id: i.id, ...legacyItemUpdate(i), ...uuidListUpdate(i), ...uuidSourceUpdate(i), ...elementsUpdate(i) }))
+      .filter(u => Object.keys(u).length > 1);
+    if (itemUpdates.length) { await actor.updateEmbeddedDocuments("Item", itemUpdates); migrated += itemUpdates.length; }
+
+    const actorUpdate = {};
+    // 0.2.24: attributes split into class base (derived) + the player's own points.
+    // Whatever was recorded before was the player's own number, so it becomes `spent`.
+    if (needs("0.2.24") && actor.type === "character") {
+      const attrs = actor._source.system?.attributes ?? {};
+      for (const [key, attr] of Object.entries(attrs)) {
+        if (attr?.value === undefined) continue;
+        actorUpdate[`system.attributes.${key}.spent`]  = Math.max(0, Number(attr.value) || 0);
+        actorUpdate[`system.attributes.${key}.-=value`] = null;
+      }
+    }
+    if (needs("0.2.20") && actor.type === "character") {
+      for (const field of ["class", "ancestry"]) {
+        const cur = actor.system?.[field] ?? "";
+        if (!cur) continue;
+        const next = toUuid(cur);
+        if (next !== cur) actorUpdate[`system.${field}`] = next;
+      }
+    }
+    // Existing characters keep their manually-set max HP untouched.
+    // Every character present during the 0.2.19 migration predates hpAuto,
+    // so freeze them all (template merge makes an "is it stored?" check unreliable).
+    if (needs("0.2.19") && actor.type === "character") actorUpdate["system.hpAuto"] = false;
+
+    if (Object.keys(actorUpdate).length) { await actor.update(actorUpdate); migrated++; }
+  }
+
+  await game.settings.set("ghrpg", "systemMigrationVersion", game.system.version);
+  console.log(`GHRPG | Migration complete: ${migrated} document update(s).`);
+  if (migrated) ui.notifications.info(`GHRPG: world data migrated (${migrated} update(s)).`);
+}
 
 /* ─────────────────────────────────────────
    Auto-initialise Modifier Deck for new characters
@@ -257,7 +403,6 @@ Hooks.on("getSceneControlButtons", (controls) => {
       button:  true,
       visible: !game.user.isGM,
       onClick: () => {
-        const { openPlanningDialogForActor } = game.ghrpg?._combatTracker ?? {};
         const combat = game.combat;
         if (!combat || combat.getFlag("ghrpg","phase") !== "planning") {
           ui.notifications.warn("No planning phase active.");
@@ -267,18 +412,12 @@ Hooks.on("getSceneControlButtons", (controls) => {
           a.isOwner && a.hasPlayerOwner &&
           combat.combatants.some(c => c.actorId === a.id)
         );
-        if (myActor) {
-          // Import and open
-          import("./apps/planning-dialog.mjs").then(({ PlanningDialog }) => {
-            // Close existing
-            for (const app of Object.values(ui.windows ?? {})) {
-              if (app instanceof PlanningDialog && app.actor?.id === myActor.id) app.close();
-            }
-            new PlanningDialog(myActor).render(true);
-          });
-        } else {
+        if (!myActor) {
           ui.notifications.warn("You are not a combatant in the current encounter.");
+          return;
         }
+        // One shared implementation: it reopens an existing dialog without losing picks.
+        openPlanningDialogForActor(myActor);
       },
     };
     tokens.tools["ghrpg-elements"] = {

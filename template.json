@@ -22,22 +22,22 @@
       "gold": 0,
       "attributes": {
         "cunning": {
-          "value": 0
+          "spent": 0
         },
         "finesse": {
-          "value": 0
+          "spent": 0
         },
         "grit": {
-          "value": 0
+          "spent": 0
         },
         "intuition": {
-          "value": 0
+          "spent": 0
         },
         "logic": {
-          "value": 0
+          "spent": 0
         },
         "understanding": {
-          "value": 0
+          "spent": 0
         }
       },
       "hp": {
@@ -45,6 +45,7 @@
         "max": 10,
         "min": 0
       },
+      "hpAuto": true,
       "conditions": {
         "bless": {
           "active": false,
@@ -208,10 +209,24 @@
       "sourceType": "class",
       "expended": false,
       "lost": false,
+      "lostOn": "none",
+      "expendOn": "both",
       "prepared": false,
       "description": "",
-      "elements": [],
-      "noExpend": false,
+      "elements": {
+        "primary": {
+          "infuse": [],
+          "consume": []
+        },
+        "secondary": {
+          "infuse": [],
+          "consume": []
+        }
+      },
+      "attrTest": {
+        "attribute": "",
+        "bonus": 0
+      },
       "sourceId": ""
     },
     "talent": {
@@ -223,7 +238,10 @@
       "description": "",
       "upgradeLevel": 5,
       "upgradesTo": "",
-      "noExpend": false,
+      "attrTest": {
+        "attribute": "",
+        "bonus": 0
+      },
       "sourceId": ""
     },
     "background": {
@@ -255,7 +273,8 @@
       "description": "",
       "traits": "",
       "skillIds": [],
-      "talentIds": []
+      "talentIds": [],
+      "progression": []
     },
     "class": {
       "description": "",
@@ -267,8 +286,20 @@
         "logic": 0,
         "understanding": 0
       },
+      "hpByLevel": [
+        8,
+        9,
+        11,
+        12,
+        14,
+        15,
+        17,
+        18,
+        20
+      ],
       "skillIds": [],
       "talentIds": [],
+      "progression": [],
       "perks": []
     }
   }

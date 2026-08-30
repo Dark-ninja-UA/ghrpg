@@ -3,7 +3,18 @@
  * Register Handlebars helpers for the GHRPG system
  */
 
+import { enrichGlyphText, elementTagsHTML } from "./glyphs.mjs";
+
+
 export function registerHandlebarsHelpers() {
+
+  // Render a raw text field with [shortcode] glyphs resolved (escapes its input)
+  Handlebars.registerHelper("glyphs", (text) =>
+    new Handlebars.SafeString(enrichGlyphText(text)));
+
+  // Infuse/consume tags for one action slot
+  Handlebars.registerHelper("elementTags", (slot) =>
+    new Handlebars.SafeString(elementTagsHTML(slot)));
 
   // Simple equality
   Handlebars.registerHelper("eq", (a, b) => a === b);

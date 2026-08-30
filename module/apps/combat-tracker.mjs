@@ -7,6 +7,18 @@ import { PlanningDialog } from "./planning-dialog.mjs";
 
 const GHRPG_COMBAT_FLAG = "ghrpg";
 
+/**
+ * Every open PlanningDialog.
+ *
+ * ApplicationV2 registers its windows in `foundry.applications.instances`; `ui.windows`
+ * is the ApplicationV1 registry and never held them, so the close/dedupe calls that used
+ * to look there silently did nothing — planning dialogs stayed open after the phase
+ * ended and could stack up for the same actor.
+ */
+function _openPlanningDialogs() {
+  return [...foundry.applications.instances.values()].filter(a => a instanceof PlanningDialog);
+}
+
 export function registerCombatHooks() {
 
   /* ── Inject GM controls into combat tracker ─────────────────── */
@@ -96,9 +108,7 @@ export function registerCombatHooks() {
 
     if (data.type === "closePlanning") {
       // Close any open planning dialogs on player clients
-      for (const app of Object.values(ui.windows ?? {})) {
-        if (app instanceof PlanningDialog) app.close();
-      }
+      for (const app of _openPlanningDialogs()) app.close();
     }
   });
 
@@ -200,10 +210,12 @@ async function revealPlanning() {
     const initCard  = planning.initiativeSlot === 0 ? card0 : card1;
     const otherCard = planning.initiativeSlot === 0 ? card1 : card0;
     chatContent += `<div class="reveal-row">
-  <span class="reveal-rank">${i + 1}.</span>
-  <strong class="reveal-name">${actor.name}</strong>
-  <span class="reveal-init"><i class="fas fa-flag"></i> ${planning.initiative}</span>
-  <span class="reveal-cards-text">${initCard?.name ?? '—'} &amp; ${otherCard?.name ?? '—'}</span>
+  <div class="reveal-row-main">
+    <span class="reveal-rank">${i + 1}.</span>
+    <strong class="reveal-name">${actor.name}</strong>
+    <span class="reveal-init"><i class="fas fa-flag"></i> ${planning.initiative}</span>
+  </div>
+  <div class="reveal-cards-text">${initCard?.name ?? '—'} &amp; ${otherCard?.name ?? '—'}</div>
 </div>`;
   }
 
@@ -212,9 +224,7 @@ async function revealPlanning() {
 
   // Close planning dialogs
   game.socket.emit("system.ghrpg", { type: "closePlanning" });
-  for (const app of Object.values(ui.windows ?? {})) {
-    if (app instanceof PlanningDialog) app.close();
-  }
+  for (const app of _openPlanningDialogs()) app.close();
 
   await combat.setFlag(GHRPG_COMBAT_FLAG, "phase", "resolution");
 
@@ -244,13 +254,20 @@ async function endRound() {
 }
 
 /* ── Open planning dialog for an actor ──────────────────────── */
-export function openPlanningDialogForActor(actor) {
-  // Close any existing dialog for this actor
-  for (const app of Object.values(ui.windows ?? {})) {
-    if (app instanceof PlanningDialog && app.actor?.id === actor.id) app.close();
+export async function openPlanningDialogForActor(actor) {
+  for (const app of _openPlanningDialogs()) {
+    // Already open for this actor — bring it back rather than rebuild it, so reopening
+    // does not throw away the cards the player has already picked.
+    if (app.actor?.id === actor.id) {
+      app.render(true);
+      return app;
+    }
+    // Belongs to someone else: it shares a fixed window id, so it must go first.
+    await app.close();
   }
   const dialog = new PlanningDialog(actor);
   dialog.render(true);
+  return dialog;
 }
 
 /* ── Helpers ────────────────────────────────────────────────── */

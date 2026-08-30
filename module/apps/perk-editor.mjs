@@ -87,13 +87,17 @@ export class PerkEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     const addCards = (this.perkData.addCards ?? []).map((card, ci) => ({
       ...card,
       cardIndex: ci,
-      effects: (card.effects ?? []).map((eff, ei) => ({ ...eff, cardIndex: ci, effectIndex: ei }))
+      effects: (card.effects ?? []).map((eff, ei) => ({
+        ...eff,
+        cardIndex: ci,
+        effectIndex: ei,
+        typeOptions: EFFECT_TYPES.map(t => ({ value: t, selected: t === eff.type }))
+      }))
     }));
     return {
       ...context,
       perk:          { ...this.perkData, addCards },
       baseDeckCards: BASE_DECK_REMOVABLE,
-      effectTypes:   EFFECT_TYPES,
     };
   }
 
@@ -103,6 +107,16 @@ export class PerkEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     this.element.querySelectorAll("[data-perk-field]").forEach(input => {
       input.addEventListener("change", () => this._onFieldChange(input));
       input.addEventListener("input",  () => this._onFieldChange(input));
+    });
+    // Keep removeCards selection in perkData immediately, so re-renders
+    // (Add Card / Add Effect etc.) don't wipe the checkboxes
+    this.element.querySelectorAll("[data-remove-card]").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const id  = cb.dataset.removeCard;
+        const set = new Set(this.perkData.removeCards ?? []);
+        if (cb.checked) set.add(id); else set.delete(id);
+        this.perkData.removeCards = Array.from(set);
+      });
     });
   }
 
@@ -124,23 +138,27 @@ export class PerkEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
   /* ── Card management ────────────────────────────────────────── */
 
   static _onAddCard(event, target) {
+    this._collectAllInputs();
     this.perkData.addCards.push(PerkEditorDialog.emptyCard());
     this.render();
   }
 
   static _onRemoveCard(event, target) {
+    this._collectAllInputs();
     const idx = Number(target.dataset.cardIndex);
     this.perkData.addCards.splice(idx, 1);
     this.render();
   }
 
   static _onAddEffect(event, target) {
+    this._collectAllInputs();
     const cardIdx = Number(target.dataset.cardIndex);
     this.perkData.addCards[cardIdx].effects.push({ type: "poison", value: null, optional: false });
     this.render();
   }
 
   static _onRemoveEffect(event, target) {
+    this._collectAllInputs();
     const cardIdx   = Number(target.dataset.cardIndex);
     const effectIdx = Number(target.dataset.effectIndex);
     this.perkData.addCards[cardIdx].effects.splice(effectIdx, 1);

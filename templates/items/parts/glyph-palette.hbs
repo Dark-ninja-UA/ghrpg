@@ -1,0 +1,19 @@
+{{!-- Inserts [shortcode] into the last focused text field --}}
+<div class="glyph-palette">
+  <div class="glyph-palette-head">
+    <i class="fas fa-icons"></i> {{localize "GHRPG.Glyph.Palette"}}
+    <span class="glyph-palette-hint">{{localize "GHRPG.Glyph.PaletteHint"}}</span>
+  </div>
+  {{#each glyphPalette}}
+  <div class="glyph-row">
+    <span class="glyph-row-label">{{label}}</span>
+    <div class="glyph-row-buttons">
+      {{#each keys}}
+      <button type="button" class="glyph-btn" data-glyph-insert="{{key}}" title="[{{key}}] — {{label}}">
+        {{{html}}}
+      </button>
+      {{/each}}
+    </div>
+  </div>
+  {{/each}}
+</div>

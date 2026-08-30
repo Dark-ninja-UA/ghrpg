@@ -392,7 +392,8 @@
 .skill-source-badge.class    { background: var(--ghrpg-blue); color: #aac; }
 .skill-source-badge.ancestry { background: var(--ghrpg-green); color: #aca; }
 
-.lost-badge, .expended-badge, .consumable-badge, .equipped-badge, .passive-tag {
+.lost-badge, .expended-badge, .consumable-badge, .equipped-badge, .passive-tag,
+.attr-test-badge, .upgrade-badge {
   font-size: 9px; padding: 1px 5px; border-radius: 3px;
   font-weight: bold; text-transform: uppercase;
 }
@@ -401,6 +402,8 @@
 .equipped-badge { background: var(--ghrpg-green); color: #aca; }
 .consumable-badge { background: var(--ghrpg-blue); color: #aac; }
 .passive-tag    { background: var(--ghrpg-purple); color: #ccc; }
+.attr-test-badge { background: #1a2a3a; border: 1px solid #3a6aaa; color: #8ab; text-transform: none; }
+.upgrade-badge   { background: #1a3a2a; border: 1px solid #3aaa6a; color: #8ba; }
 
 .skill-actions-preview {
   font-size: 11px; color: var(--ghrpg-text-muted);
@@ -418,8 +421,23 @@
 
 /* Row state modifiers */
 .skill-row.skill-expended   { opacity: 0.5; }
-.skill-row.skill-lost       { opacity: 0.35; }
 .skill-row.skill-prepared   { border-left: 3px solid var(--ghrpg-gold); }
+
+/* HP sync-from-class control (header) */
+.hp-sync-btn { margin-left: 4px; color: var(--ghrpg-gold); cursor: pointer; font-size: 10px; }
+.hp-sync-btn.hp-manual { color: var(--ghrpg-text-muted); opacity: 0.7; }
+.hp-sync-btn:hover { color: var(--ghrpg-gold-light); opacity: 1; }
+
+/* HP-by-level grid on the class sheet */
+.class-attr-grid.hp-by-level-grid { grid-template-columns: repeat(9, 1fr); }
+.hp-by-level-grid .class-attr-input { width: 100%; text-align: center; min-width: 0; padding: 2px; }
+
+/* Broken upgrade link row on the talent sheet */
+.ancestry-link-row.upgrade-broken,
+.ancestry-link-row.link-broken { border: 1px dashed #6a2020; }
+.ancestry-link-row.upgrade-broken code { font-size: 10px; color: #faa; }
+.ancestry-link-row.link-broken .ancestry-link-name { color: #faa; font-style: italic; }
+.ancestry-link-row.link-broken .ancestry-link-img  { opacity: 0.4; }
 
 /* ─── Buttons ────────────────────────────────────────────────── */
 .ghrpg button, .ghrpg .btn {
@@ -1628,33 +1646,284 @@
 
 /* ─── Reveal chat message ────────────────────────────────────── */
 .ghrpg .reveal-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.reveal-entry {
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 8px; background: var(--ghrpg-bg-panel); border-radius: 5px;
-  border: 1px solid var(--ghrpg-border);
-}
-.reveal-rank {
-  font-size: 18px; font-weight: 900; color: var(--ghrpg-gold-light);
-  width: 24px; text-align: center; flex-shrink: 0;
-}
-.reveal-actor-img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-.reveal-actor-name { font-size: 13px; font-weight: bold; flex: 1; }
-.reveal-initiative { font-size: 14px; font-weight: 900; color: var(--ghrpg-gold); flex-shrink: 0; }
-.reveal-cards { display: flex; flex-direction: column; gap: 3px; }
-.reveal-card-row { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--ghrpg-text-muted); }
-.reveal-card-label { font-weight: bold; flex-shrink: 0; }
-.reveal-card-label.init-card { color: var(--ghrpg-gold); }
-.reveal-card-img { width: 18px; height: 18px; border-radius: 2px; object-fit: cover; }
-.reveal-card-name { color: var(--ghrpg-text); }
-
-/* ─── Simplified reveal chat rows ────────────────────────────── */
 .ghrpg .reveal-row {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; flex-direction: column; gap: 2px;
   padding: 4px 6px; border-bottom: 1px solid var(--ghrpg-border);
   font-size: 12px;
 }
 .ghrpg .reveal-row:last-child { border-bottom: none; }
+.ghrpg .reveal-row-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ghrpg .reveal-rank  { font-weight: 900; color: var(--ghrpg-gold-light); width: 20px; flex-shrink: 0; }
-.ghrpg .reveal-name  { flex: 1; }
-.ghrpg .reveal-init  { color: var(--ghrpg-gold); font-weight: bold; flex-shrink: 0; }
-.ghrpg .reveal-cards-text { color: var(--ghrpg-text-muted); font-size: 11px; flex-shrink: 0; }
+.ghrpg .reveal-name  { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ghrpg .reveal-init  { color: var(--ghrpg-gold); font-weight: bold; flex-shrink: 0; white-space: nowrap; }
+.ghrpg .reveal-cards-text {
+  color: var(--ghrpg-text-muted); font-size: 11px;
+  padding-left: 28px; overflow-wrap: anywhere;
+}
+
+/* ─── Class / Ancestry progression rows ──────────────────────── */
+.prog-row {
+  border: 1px solid var(--ghrpg-border); border-radius: var(--radius);
+  background: var(--ghrpg-bg-section); padding: 6px; margin-bottom: 6px;
+}
+.prog-row-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.prog-field { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.prog-field span { color: var(--ghrpg-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.prog-field select { width: 56px; }
+.prog-field input  { width: 48px; }
+.prog-hint { flex: 1; font-size: 10px; color: var(--ghrpg-text-muted); font-style: italic; }
+.prog-row-body { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: stretch; }
+/* The column itself is the drop target — a thin dashed strip was too easy to miss,
+   which landed skills in the talent list. */
+.prog-col {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  border: 1px dashed var(--ghrpg-border); border-radius: var(--radius);
+  padding: 4px; transition: background 0.15s, border-color 0.15s;
+}
+.prog-col.drag-over { background: rgba(180,140,60,0.15); border-color: var(--ghrpg-border-gold); border-style: solid; }
+.prog-col-head {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--ghrpg-text-muted); padding-left: 2px;
+}
+.prog-col-hint {
+  margin-top: auto; text-align: center; font-size: 10px;
+  color: var(--ghrpg-gold); opacity: 0.55; pointer-events: none;
+}
+.prog-pool { font-size: 10px; color: var(--ghrpg-text-muted); margin-bottom: 5px; }
+.prog-pool-warn { color: #e0a030; }
+.prog-rule { font-size: 10px; color: var(--ghrpg-text-muted); font-style: italic; margin: 0 0 6px; }
+.prog-add { width: 100%; margin-top: 4px; font-size: 11px; }
+.ancestry-link-meta.meta-warn { color: #e0a030; font-weight: 600; cursor: help; }
+
+/* ─── Level-up dialog ────────────────────────────────────────── */
+.level-up-btn { margin-left: 4px; color: var(--ghrpg-gold); cursor: pointer; font-size: 10px; }
+.level-up-btn:hover { text-shadow: 0 0 6px var(--ghrpg-gold); }
+.ghrpg.level-up-dialog .window-content { padding: 0; overflow: hidden; }
+.level-up-wrap { display: flex; flex-direction: column; max-height: 70vh; }
+.level-up-head {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px; border-bottom: 1px solid var(--ghrpg-border);
+  background: var(--ghrpg-bg-section);
+}
+.level-up-arrow { display: flex; align-items: center; gap: 8px; font-size: 20px; color: var(--ghrpg-gold); }
+.level-up-arrow i { font-size: 13px; opacity: 0.6; }
+.level-up-arrow .lvl-to { font-weight: 700; }
+.level-up-gains { display: flex; gap: 8px; flex-wrap: wrap; }
+.gain-chip {
+  font-size: 11px; color: var(--ghrpg-text-muted);
+  border: 1px solid var(--ghrpg-border); border-radius: var(--radius); padding: 2px 7px;
+}
+.gain-note { font-size: 10px; opacity: 0.7; margin-left: 4px; }
+.level-up-body { padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.level-up-group-title {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 6px;
+  font-size: 12px; color: var(--ghrpg-gold);
+}
+.level-up-counter { margin-left: auto; font-size: 11px; color: var(--ghrpg-text-muted); }
+.level-up-warn { font-size: 10px; color: #e0a030; margin: 0 0 6px; }
+.level-up-empty { font-size: 11px; color: var(--ghrpg-text-muted); font-style: italic; margin: 0; }
+.level-up-list { display: flex; flex-direction: column; gap: 3px; }
+.level-up-entry {
+  display: flex; align-items: center; gap: 7px; cursor: pointer;
+  padding: 4px 7px; border-radius: var(--radius);
+  background: var(--ghrpg-bg-item); border: 1px solid transparent;
+}
+.level-up-entry:hover { border-color: var(--ghrpg-border); }
+.level-up-entry.is-picked { border-color: var(--ghrpg-border-gold); background: rgba(180,140,60,0.12); }
+.level-up-entry.link-broken { border-color: #6a2020; opacity: 0.7; cursor: default; }
+.level-up-img { width: 22px; height: 22px; border-radius: 3px; object-fit: cover; }
+.level-up-name { flex: 1; font-size: 12px; min-width: 0; }
+.level-up-type, .level-up-lvl { font-size: 10px; color: var(--ghrpg-text-muted); }
+.level-up-footer {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 9px 12px; border-top: 1px solid var(--ghrpg-border);
+}
+.level-up-footer button[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* ─── Attribute allocation (class base + spent points) ───────── */
+.attr-budget { float: right; font-size: 10px; color: var(--ghrpg-text-muted); font-weight: 400; }
+.attr-budget-warn { color: #e0a030; }
+.attr-budget-cap { margin-left: 8px; opacity: 0.75; }
+.attribute-item .attr-body { display: flex; align-items: center; gap: 4px; justify-content: center; }
+.attr-steps { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
+.attr-step {
+  width: 20px; height: 15px; padding: 0; line-height: 1;
+  font-size: 12px; border-radius: var(--radius); flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+}
+.attr-step[disabled] { opacity: 0.3; cursor: not-allowed; }
+.attribute-item .attr-value {
+  min-width: 30px; text-align: center; font-size: 20px;
+  color: var(--ghrpg-gold); font-weight: 700;
+}
+.attr-value.attr-at-cap { color: #e0a030; }
+.attr-split {
+  display: flex; justify-content: center; gap: 6px; margin-top: 2px;
+  font-size: 9px; color: var(--ghrpg-text-muted); cursor: help;
+}
+.attr-split .attr-spent { color: var(--ghrpg-gold); opacity: 0.8; }
+
+/* ─── Power-text glyphs ──────────────────────────────────────── */
+.ghrpg-glyph {
+  display: inline-flex; align-items: center; gap: 2px;
+  vertical-align: -0.15em; line-height: 1;
+}
+.ghrpg-glyph img { width: 1.15em; height: 1.15em; object-fit: contain; }
+.ghrpg-glyph-num { font-weight: 700; color: var(--ghrpg-gold); }
+/* No art yet: a labelled chip, never a broken image */
+.ghrpg-glyph .ghrpg-glyph-text {
+  font-size: 0.85em; text-transform: lowercase; letter-spacing: 0.02em;
+  padding: 0 4px; border-radius: 3px;
+  border: 1px solid var(--ghrpg-border-gold); color: var(--ghrpg-gold);
+  background: rgba(180,140,60,0.10);
+}
+
+/* ─── Shortcode palette ──────────────────────────────────────── */
+.glyph-palette {
+  border: 1px solid var(--ghrpg-border); border-radius: var(--radius);
+  background: var(--ghrpg-bg-section); padding: 6px 8px;
+}
+.glyph-palette-head { font-size: 11px; color: var(--ghrpg-gold); margin-bottom: 5px; }
+.glyph-palette-hint { float: right; font-size: 9px; color: var(--ghrpg-text-muted); font-style: italic; }
+.glyph-row { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px; }
+.glyph-row-label {
+  flex: 0 0 60px; font-size: 9px; text-transform: uppercase;
+  color: var(--ghrpg-text-muted); padding-top: 4px;
+}
+.glyph-row-buttons { display: flex; flex-wrap: wrap; gap: 3px; }
+.glyph-btn {
+  padding: 2px 4px; line-height: 1; background: var(--ghrpg-bg-item);
+  border: 1px solid transparent; border-radius: var(--radius);
+}
+.glyph-btn:hover { border-color: var(--ghrpg-border-gold); }
+
+/* ─── Action preview ─────────────────────────────────────────── */
+.glyph-preview {
+  border-left: 2px solid var(--ghrpg-border-gold); padding: 4px 8px;
+  background: rgba(180,140,60,0.05); border-radius: 0 var(--radius) var(--radius) 0;
+}
+.glyph-preview-label {
+  font-size: 9px; text-transform: uppercase; color: var(--ghrpg-text-muted);
+  display: block; margin-bottom: 2px;
+}
+.glyph-preview-line { font-size: 12px; margin: 1px 0; }
+
+/* ─── Skill element slots ────────────────────────────────────── */
+.element-slots { display: flex; gap: 12px; flex-wrap: wrap; }
+.element-slot { flex: 1 1 200px; min-width: 0; }
+.element-slot-label {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--ghrpg-text-muted); display: block; margin-bottom: 3px;
+}
+.element-slot-buttons { display: flex; gap: 3px; flex-wrap: wrap; }
+.element-chip {
+  padding: 2px 5px; line-height: 1; opacity: 0.4;
+  background: var(--ghrpg-bg-item); border: 1px solid transparent; border-radius: var(--radius);
+}
+.element-chip:hover { opacity: 0.75; }
+.element-chip.is-active {
+  opacity: 1; border-color: var(--ghrpg-border-gold); background: rgba(180,140,60,0.15);
+}
+
+/* ─── Per-action element slots on the skill sheet ────────────── */
+.element-actions { display: flex; flex-direction: column; gap: 6px; }
+.element-action-block {
+  border: 1px solid var(--ghrpg-border); border-radius: var(--radius); padding: 5px 7px;
+}
+.element-action-head {
+  font-size: 10px; color: var(--ghrpg-gold); margin-bottom: 4px;
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+
+/* ─── Infuse / consume tags in lists and chat ────────────────── */
+.element-tag {
+  display: inline-flex; align-items: center; gap: 1px; margin-left: 5px;
+  padding: 0 4px; border-radius: 3px; border: 1px solid transparent;
+}
+.element-tag.tag-infuse  { border-color: rgba(120,200,120,0.45); background: rgba(120,200,120,0.10); }
+.element-tag.tag-consume { border-color: rgba(200,120,120,0.45); background: rgba(200,120,120,0.10); }
+.element-tag-label {
+  font-size: 9px; text-transform: uppercase; color: var(--ghrpg-text-muted); margin-right: 3px;
+}
+.skill-elements { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+
+/* ─── Which action was used ──────────────────────────────────── */
+.chat-skill-card .skill-action.used { background: rgba(180,140,60,0.12); border-radius: var(--radius); }
+.chat-skill-card .used-marker { color: var(--ghrpg-gold); }
+.chat-skill-card .skill-action:not(.used) { opacity: 0.55; }
+
+/* ─── Lost state ─────────────────────────────────────────────── */
+.skill-item.skill-lost { opacity: 0.6; }
+.lost-state-badge {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+  padding: 1px 5px; border-radius: 3px;
+  background: rgba(160,40,40,0.25); border: 1px solid rgba(200,80,80,0.6); color: #f2a0a0;
+}
+.lost-note { color: #c86464; font-size: 12px; padding: 0 6px; cursor: help; }
+
+/* ─── Card origin & detail in the deck view ──────────────────── */
+.origin-badge {
+  font-size: 9px; padding: 0 4px; border-radius: 3px; margin-left: 4px;
+  border: 1px solid transparent; white-space: nowrap;
+}
+.origin-badge.origin-perk {
+  color: #b9a0e0; border-color: rgba(150,110,210,0.5); background: rgba(150,110,210,0.12);
+}
+.origin-badge.origin-custom {
+  color: #8fd0b0; border-color: rgba(90,190,150,0.5); background: rgba(90,190,150,0.12);
+}
+.comp-row.origin-perk, .discard-row.origin-perk { border-left: 2px solid rgba(150,110,210,0.55); }
+.comp-row.origin-custom, .discard-row.origin-custom { border-left: 2px solid rgba(90,190,150,0.55); }
+.card-effects { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; }
+.card-flavor {
+  font-size: 10px; font-style: italic; color: var(--ghrpg-text-muted);
+  margin-left: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 100%; min-width: 0;
+}
+.perk-card-row .card-flavor { flex: 1 1 auto; }
+
+/* ─── Perk "what it does" panel ──────────────────────────────── */
+/* .perk-entry is a flex row (label | checkboxes); the detail panel has to break onto
+   its own full-width line instead of becoming a cramped third column. */
+.perk-entry { flex-wrap: wrap; }
+.perk-entry .perk-detail { flex: 1 0 100%; }
+.perk-entry-label { display: flex; align-items: center; gap: 5px; }
+.perk-expand {
+  background: none; border: none; padding: 0 2px; cursor: pointer;
+  color: var(--ghrpg-text-muted); font-size: 10px; flex: 0 0 auto;
+}
+.perk-expand:hover { color: var(--ghrpg-gold); }
+.perk-detail {
+  margin-top: 5px; padding: 6px 8px; border-radius: var(--radius);
+  background: var(--ghrpg-bg-section); border: 1px solid var(--ghrpg-border);
+}
+.perk-detail-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.perk-detail-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.perk-detail-head {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px;
+}
+.perk-detail-head.perk-detail-remove { color: #d98a8a; }
+.perk-detail-head.perk-detail-add    { color: #8fd0a0; }
+.perk-card-row {
+  font-size: 11px; padding: 2px 5px; border-radius: 3px;
+  background: var(--ghrpg-bg-item); display: flex; align-items: center; gap: 4px; min-width: 0;
+}
+.perk-card-row.link-broken { color: #faa; font-style: italic; }
+.perk-card-label { font-weight: 600; }
+.perk-card-none { font-size: 11px; color: var(--ghrpg-text-muted); }
+.perk-detail-net {
+  margin-top: 6px; font-size: 10px; color: var(--ghrpg-text-muted);
+  border-top: 1px solid var(--ghrpg-border); padding-top: 4px;
+}
+
+/* ─── A drawn card's own flavor text ─────────────────────────── */
+.mod-card-own-flavor {
+  font-style: italic; color: var(--ghrpg-gold); opacity: 0.9;
+  white-space: normal; line-height: 1.3;
+}
+.chat-card-flavor {
+  margin-top: 4px; padding: 3px 6px; font-size: 11px; font-style: italic;
+  color: var(--ghrpg-gold); background: rgba(180,140,60,0.10);
+  border-left: 2px solid var(--ghrpg-border-gold); border-radius: 0 3px 3px 0;
+  line-height: 1.35; text-align: left;
+}
