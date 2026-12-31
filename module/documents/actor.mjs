@@ -12,7 +12,9 @@ import {
   CARD_TYPE, PERK_DEFINITIONS
 } from "../helpers/modifier-deck.mjs";
 import { resolveRef, resolveRefSync, sameRef } from "../helpers/uuid.mjs";
-import { enrichGlyphText } from "../helpers/glyphs.mjs";
+import { enrichGlyphText, glyphLabel } from "../helpers/glyphs.mjs";
+import { ElementTracker } from "../apps/element-tracker.mjs";
+import { SLOT_LIMITS, PACK_SPACE, WANING_TN_PENALTY, smallSlots } from "../helpers/rules.mjs";
 
 /**
  * Leveling Guide, rulebook p.120.
@@ -163,8 +165,12 @@ export class GHRPGActor extends Actor {
     return { resolved, drawn, mode };
   }
 
-  /** Force a full reshuffle of the deck (e.g., on Full Rest) */
-  async reshuffleModifierDeck() {
+  /**
+   * Force a full reshuffle of the deck.
+   * @param {object}  [options]
+   * @param {boolean} [options.dropBlessings] - also return every Bless and Curse to the supply
+   */
+  async reshuffleModifierDeck({ dropBlessings = false } = {}) {
     const md       = this.system.modifierDeck ?? {};
     const perks    = this.system.perks ?? [];
 
@@ -197,8 +203,9 @@ export class GHRPGActor extends Actor {
     // Cards that exist only in deck state — perk-granted, custom, bless, curse — are
     // carried across the reshuffle rather than rebuilt.
     const allCards = [...(md.deck ?? []), ...(md.discard ?? [])];
-    const blessCards  = allCards.filter(c => c.type === CARD_TYPE.BLESS);
-    const curseCards  = allCards.filter(c => c.type === CARD_TYPE.CURSE);
+    const keep        = type => dropBlessings ? [] : allCards.filter(c => c.type === type);
+    const blessCards  = keep(CARD_TYPE.BLESS);
+    const curseCards  = keep(CARD_TYPE.CURSE);
     const customCards = allCards.filter(c => c.custom === true);
     const perkCards   = allCards.filter(c => c.perkId && !c.custom);
 
@@ -381,16 +388,39 @@ export class GHRPGActor extends Actor {
 
   /**
    * Perform an Attribute test.
+   *
+   * One Skill and one Background may be expended for a bonus. Both are added to the score
+   * before the card is drawn; on a Razor's Edge the Skill also grants advantage.
+   *
    * @param {string} attrKey   - e.g. "cunning", "finesse"
-   * @param {object} options   - { mode, bonus, tn, label, skillItem }
+   * @param {object} options
+   * @param {"normal"|"advantage"|"disadvantage"} [options.mode]
+   * @param {number}  [options.bonus]        - any other bonus (help from an ally, an item…)
+   * @param {number|null} [options.tn]
+   * @param {string}  [options.skillId]      - skill to expend for its bonus
+   * @param {string}  [options.backgroundId] - background to expend for its bonus
+   * @param {string}  [options.costId]       - background paid as a cost, without a bonus
+   * @param {string}  [options.element]      - active element the test makes use of
+   * @param {boolean} [options.razorsEdge]
+   * @param {string}  [options.label]        - replaces the "<Attribute> Test" title
+   * @param {{success?: string, failure?: string}} [options.notes] - extra line per outcome
+   * @returns {Promise<{total, resolved, drawn, success: boolean|null}|undefined>}
    */
   async rollAttributeTest(attrKey, options = {}) {
-    const {
-      mode    = "normal",
-      bonus   = 0,
-      tn      = null,
-      label   = null,
-    } = options;
+    const { bonus = 0, element = "", razorsEdge = false, label = null, notes = {} } = options;
+
+    const pick  = id => { const i = id ? this.items.get(id) : null; return i?.isReady ? i : null; };
+    const skill = pick(options.skillId);
+    const cost  = pick(options.costId);
+    // The background paid as a cost cannot also give its bonus
+    const background = options.backgroundId !== options.costId ? pick(options.backgroundId) : null;
+
+    let mode = options.mode ?? "normal";
+    if (razorsEdge && skill) mode = mode === "disadvantage" ? "normal" : "advantage";
+
+    let tn = options.tn ?? null;
+    const waning = element && ElementTracker.getStates()[element] === "waning";
+    if (tn != null && waning) tn += WANING_TN_PENALTY;
 
     const attrLabel = game.i18n.localize(`GHRPG.Attributes.${attrKey}`) || attrKey;
     const baseScore = this.system.attributes?.[attrKey]?.value ?? 0;
@@ -403,13 +433,28 @@ export class GHRPGActor extends Actor {
     }
 
     const { resolved, drawn } = drawResult;
-    const attrMod  = resolved.attrMod ?? 0;
-    const total    = baseScore + attrMod + Number(bonus);
+    const attrMod = resolved.attrMod ?? 0;
+    const powers  = [skill, background].filter(Boolean)
+                      .map(i => ({ name: i.name, bonus: i.testBonus }));
+    const total   = baseScore + attrMod + Number(bonus) + powers.reduce((n, p) => n + p.bonus, 0);
 
-    // Build chat content
-    let content = await this._buildAttributeTestChatContent({
-      attrKey, attrLabel, baseScore, attrMod, bonus: Number(bonus),
-      total, tn, resolved, drawn, mode
+    // Critical and Null (and Bless / Curse, which copy them) decide the test by themselves
+    const success = ["critical", "bless"].includes(resolved.type) ? true
+                  : ["null", "curse"].includes(resolved.type)     ? false
+                  : tn != null ? total >= tn : null;
+
+    const spent = [skill, background, cost].filter(Boolean);
+    if (spent.length) {
+      await this.updateEmbeddedDocuments("Item", spent.map(i => ({ _id: i.id, "system.expended": true })));
+    }
+
+    const content = await this._buildAttributeTestChatContent({
+      attrLabel, baseScore, attrMod, bonus: Number(bonus), powers, total, tn, resolved, drawn, mode,
+      title:  label ?? game.i18n.format("GHRPG.Roll.AttributeTest", { attribute: attrLabel }),
+      spent:  spent.map(i => i.name),
+      tnNote: tn != null && waning
+        ? game.i18n.format("GHRPG.Roll.WaningNote", { element: glyphLabel(element), n: WANING_TN_PENALTY }) : "",
+      note:   success === null ? "" : (success ? notes.success : notes.failure) ?? "",
     });
 
     await ChatMessage.create({
@@ -418,7 +463,7 @@ export class GHRPGActor extends Actor {
       sound:   CONFIG.sounds.dice
     });
 
-    return { total, resolved, drawn };
+    return { total, resolved, drawn, success };
   }
 
   /** ----------------------------------------
@@ -497,7 +542,8 @@ export class GHRPGActor extends Actor {
     return autoRow + optionalRow;
   }
 
-  async _buildAttributeTestChatContent({ attrKey, attrLabel, baseScore, attrMod, bonus, total, tn, resolved, drawn, mode }) {
+  async _buildAttributeTestChatContent({ title, attrLabel, baseScore, attrMod, bonus, powers = [], spent = [], total, tn, tnNote = "", note = "", resolved, drawn, mode }) {
+    const esc = foundry.utils.escapeHTML;
     const cardType   = resolved.type;
     const atkModStr  = formatAtkMod(resolved.atkMod);
 
@@ -559,17 +605,23 @@ export class GHRPGActor extends Actor {
     const attrModStr = attrMod >= 0 ? `+${attrMod}` : `${attrMod}`;
     const bonusStr   = bonus !== 0 ? ` + Bonus ${bonus >= 0 ? "+" : ""}${bonus}` : "";
     const breakdown  = cardType === "normal"
-      ? `<div class="roll-breakdown"><span>${attrLabel} ${baseScore}</span><span> + Card ${attrModStr}</span>${bonusStr ? `<span>${bonusStr}</span>` : ""}<span> = </span><strong class="roll-total">${total}</strong></div>`
+      ? `<div class="roll-breakdown"><span>${attrLabel} ${baseScore}</span>${powers.map(p => `<span> + ${esc(p.name)} +${p.bonus}</span>`).join("")}<span> + ${game.i18n.localize("GHRPG.Roll.Card")} ${attrModStr}</span>${bonusStr ? `<span>${bonusStr}</span>` : ""}<span> = </span><strong class="roll-total">${total}</strong></div>`
       : "";
 
-    const tnLine = tn != null
-      ? `<div class="roll-tn">${total >= tn ? "✓ <strong>SUCCESS</strong>" : "✗ <strong>FAILURE</strong>"} vs TN ${tn} (rolled ${total})</div>`
+    // A special card has already decided the test, so comparing its total would contradict it
+    const tnLine = tn != null && cardType === "normal"
+      ? `<div class="roll-tn">${total >= tn ? "✓" : "✗"} <strong>${game.i18n.format(`GHRPG.Roll.${total >= tn ? "Success" : "Failure"}`, { total, tn })}</strong></div>`
       : "";
+    const rows = [
+      tnNote,
+      spent.length ? game.i18n.format("GHRPG.Roll.Spent", { names: spent.map(esc).join(", ") }) : "",
+      note ? `<strong>${note}</strong>` : "",
+    ].filter(Boolean).map(t => `<div class="roll-note">${t}</div>`).join("");
 
     return `
 <div class="ghrpg chat-roll">
-  <h3 class="roll-title">${game.i18n.format("GHRPG.Roll.AttributeTest", { attribute: attrLabel })}</h3>
-  ${modeBadge}${drawnRow}${cardVisual}${specialNote}${breakdown}${tnLine}
+  <h3 class="roll-title">${esc(title)}</h3>
+  ${modeBadge}${drawnRow}${cardVisual}${specialNote}${breakdown}${tnLine}${rows}
 </div>`.trim();
   }
 
@@ -610,6 +662,8 @@ export class GHRPGActor extends Actor {
       circleInner = `<span class="chat-atk-val"><i class="fas fa-bolt"></i></span>`;
     }
 
+    const effectsBlock = this._buildEffectsBlock(resolved.effects ?? [], cardType);
+
     const cardVisual = `
 <div class="chat-mod-card chat-card-${cardType}">
   <div class="chat-card-circle chat-circle-${cardType}">${circleInner}</div>
@@ -628,8 +682,6 @@ export class GHRPGActor extends Actor {
       null:     `<div class="roll-special null">✕ MISS — No damage!</div>`,
       critical: `<div class="roll-special critical">★ CRITICAL — Double damage!</div>`,
     }[cardType] ?? "";
-
-    const effectsBlock = this._buildEffectsBlock(resolved.effects ?? [], cardType);
 
     // Breakdown
     const breakdown = cardType === "normal" || cardType === "critical"
@@ -861,30 +913,89 @@ export class GHRPGActor extends Actor {
     if (Object.keys(updates).length) await this.update(updates);
   }
 
-  /** Quick Breath: recover expended skills. A skill actually lost needs a Full Rest. */
-  async quickBreath() {
-    const items = this.items.filter(i =>
-      i.type === "skill" && i.system.expended && !i.system.lost
-    );
-    const updates = items.map(i => ({ _id: i.id, "system.expended": false }));
-    if (updates.length) await this.updateEmbeddedDocuments("Item", updates);
-    ui.notifications.info(`${this.name}: ${game.i18n.localize("GHRPG.Sheet.QuickBreath")} — ${updates.length} ${game.i18n.localize("GHRPG.Sheet.SkillExpended").toLowerCase()}`);
+  /**
+   * Item updates that bring powers back. Lasting effects end with the scene, so a skill
+   * still in play first pays its cost: it comes back, unless ending the effect loses it.
+   * Consumed items are gone for good and are never touched.
+   * @param {boolean} includeLost - also recover what was lost (Full Rest)
+   */
+  _recoverUpdates(includeLost) {
+    const updates = [];
+    for (const item of this.items) {
+      const sys = item.system;
+      if (!["skill", "background", "equipment"].includes(item.type) || sys.consumed) continue;
+      const u = {};
+      let lost = !!sys.lost;
+      if (sys.inPlay?.active) {
+        const end = item.lastingEndUpdate();
+        lost ||= !!end["system.lost"];
+        Object.assign(u, end);
+      }
+      if (!lost || includeLost) {
+        if (sys.expended || u["system.expended"]) u["system.expended"] = false;
+        if (lost) u["system.lost"] = false;
+        // Charges are per scene; a multi-dose consumable keeps the doses it has left
+        if (item.type === "equipment" && sys.uses?.value && !sys.consumable) u["system.uses.value"] = 0;
+      }
+      if (Object.keys(u).length) updates.push({ _id: item.id, ...u });
+    }
+    return updates;
   }
 
-  /** Full Rest: recover ALL skills including lost, reshuffle deck, set HP to max */
-  async fullRest() {
-    // Recover all skills, including the ones that were lost
-    const skills = this.items.filter(i => i.type === "skill");
-    const updates = skills.map(i => ({ _id: i.id, "system.expended": false, "system.lost": false }));
+  /** Quick Breath: recover every expended power. Lost ones need a Full Rest. */
+  async quickBreath() {
+    const updates = this._recoverUpdates(false);
     if (updates.length) await this.updateEmbeddedDocuments("Item", updates);
+    const count = updates.filter(u => u["system.expended"] === false).length;
+    ui.notifications.info(game.i18n.format("GHRPG.Rest.QuickDone", { name: this.name, count }));
+  }
 
-    // Reshuffle deck
-    await this.reshuffleModifierDeck();
-
-    // Set HP to max
+  /** Full Rest: recover everything including lost powers, clear Bless/Curse, heal to full. */
+  async fullRest() {
+    const updates = this._recoverUpdates(true);
+    if (updates.length) await this.updateEmbeddedDocuments("Item", updates);
+    await this.reshuffleModifierDeck({ dropBlessings: true });
     await this.update({ "system.hp.value": this.system.hp.max });
+    ui.notifications.info(game.i18n.format("GHRPG.Rest.FullDone", { name: this.name }));
+  }
 
-    ui.notifications.info(`${this.name}: ${game.i18n.localize("GHRPG.Sheet.FullRest")}`);
+  /**
+   * End-of-round upkeep for skills in play: round effects end, and effects counted in
+   * rounds lose one. The round an effect began in does not count.
+   * @param {number} round - the round that is ending
+   * @returns {Promise<string[]>} names of the skills whose effect ended
+   */
+  async endRoundEffects(round) {
+    const updates = [], ended = [];
+    for (const item of this.items) {
+      const play = item.type === "skill" ? item.system.inPlay : null;
+      if (!play?.active) continue;
+      const counted = play.type === "persistent" && play.unit === "rounds" && play.remaining > 0
+                      && play.startedRound < round;
+      if (play.type === "round" || (counted && play.remaining <= 1)) {
+        updates.push({ _id: item.id, ...item.lastingEndUpdate() });
+        ended.push(item.name);
+      } else if (counted) {
+        updates.push({ _id: item.id, "system.inPlay.remaining": play.remaining - 1 });
+      }
+    }
+    if (updates.length) await this.updateEmbeddedDocuments("Item", updates);
+    return ended;
+  }
+
+  /** Slots and pack space in use against what the rules allow. Informative, never blocking. */
+  getEquipmentLoad() {
+    const max  = { ...SLOT_LIMITS, small: smallSlots(this.system.level) };
+    const used = Object.fromEntries(Object.keys(max).map(k => [k, 0]));
+    let pack = 0;
+    for (const item of this.items) {
+      if (item.type !== "equipment" || item.system.consumed) continue;
+      const sys = item.system;
+      if (sys.equipped) used[sys.slot] = (used[sys.slot] ?? 0) + (sys.slot === "hand" && sys.twoHanded ? 2 : 1);
+      else pack += Number(sys.space ?? 1) || 0;
+    }
+    const row = (key, u, m) => ({ key, used: Math.round(u * 100) / 100, max: m, over: u > m });
+    return [...Object.keys(max).map(k => row(k, used[k], max[k])), row("pack", pack, PACK_SPACE)];
   }
 
   /** ----------------------------------------

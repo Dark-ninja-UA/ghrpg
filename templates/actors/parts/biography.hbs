@@ -8,8 +8,29 @@
                 placeholder="Your mercenary's retirement goal...">{{system.personalQuest}}</textarea>
     </div>
 
+    <div class="bio-pair">
+      <div class="bio-field">
+        <label class="bio-label">{{localize "GHRPG.Bio.Pronouns"}}</label>
+        <input type="text" name="system.pronouns" value="{{system.pronouns}}" />
+      </div>
+      <div class="bio-field">
+        <label class="bio-label">{{localize "GHRPG.Bio.FactionTier"}}</label>
+        <select name="system.factionTier" data-dtype="Number">{{selectOptions factionTierOptions selected=system.factionTier}}</select>
+      </div>
+    </div>
+
     <div class="bio-field">
-      <label class="bio-label">Biography</label>
+      <label class="bio-label">{{localize "GHRPG.Bio.FactionBenefits"}}</label>
+      <textarea name="system.factionBenefits" class="bio-textarea notes-textarea">{{system.factionBenefits}}</textarea>
+    </div>
+
+    <div class="bio-field">
+      <label class="bio-label">{{localize "GHRPG.Bio.Motivations"}}</label>
+      <textarea name="system.motivations" class="bio-textarea notes-textarea">{{system.motivations}}</textarea>
+    </div>
+
+    <div class="bio-field">
+      <label class="bio-label">{{localize "GHRPG.Sheet.Biography"}}</label>
       {{#if isOwner}}
       <prose-mirror name="system.biography" class="bio-editor" value="{{system.biography}}" toggled>{{{biographyHTML}}}</prose-mirror>
       {{else}}
@@ -18,7 +39,7 @@
     </div>
 
     <div class="bio-field">
-      <label class="bio-label">Notes</label>
+      <label class="bio-label">{{localize "GHRPG.Bio.Notes"}}</label>
       <textarea name="system.notes" class="bio-textarea notes-textarea"
                 placeholder="Session notes, reminders...">{{system.notes}}</textarea>
     </div>

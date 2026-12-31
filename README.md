@@ -35,7 +35,7 @@ This system is a **rules engine only** — no game content is pre-loaded. After 
 
 ---
 
-## Features (v0.2.x)
+## Features
 
 ### Character Sheet
 - **6 tabs:** Stats, Skills, Talents, Inventory, Deck, Biography
@@ -43,8 +43,12 @@ This system is a **rules engine only** — no game content is pre-loaded. After 
 - **HP bar** with live update
 - **Conditions** tracked with toggle buttons — positive: Invisible, Regenerate, Safeguard, Strengthen, Ward; negative: Curse, Immobilize, Muddle, Pacify, Poison, Stun, Wound
 - **Gold** field
-- **Quick Breath:** recover all expended non-lost skills
-- **Full Rest:** recover all skills including lost, reshuffle modifier deck, restore HP to max
+- **Quick Breath:** recover every expended (not lost) skill, background and item; lasting effects end
+- **Full Rest:** recover everything including lost powers, reshuffle the deck without Bless/Curse, restore HP to max
+- **Attribute tests:** expend a skill and a background for their bonuses, Razor's Edge, elements, target number
+- **Resist a condition** or **infuse an element** with a test, straight from the sheet and the Element Tracker
+- **Items:** slots and pack space, charges, use button, choice in the planning phase
+- **Counters** for charges, tokens and any other class resource
 
 ### Ancestry & Class System
 - Create **Ancestry** and **Class** items manually from the book
@@ -58,6 +62,7 @@ This system is a **rules engine only** — no game content is pre-loaded. After 
 - Prepared skill slots split: **2 Ancestry + 4 Class/Other** per day — limits enforced with warnings
 - Skills can be flagged **Not expended on use** for at-will abilities
 - Using a skill posts its card to chat, then marks it expended (unless flagged)
+- **Lasting effects:** round and persistent effects keep a skill in play and expend it when they end
 - Talents are never expended
 
 ### Modifier Deck (per character)

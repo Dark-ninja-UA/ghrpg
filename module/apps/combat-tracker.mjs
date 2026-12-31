@@ -244,6 +244,20 @@ async function endRound() {
   const { ElementTracker } = await import("./element-tracker.mjs");
   await ElementTracker.decayAll();
 
+  // Lasting effects that run out this round, listed once for the whole table
+  const ended = [];
+  for (const { actor } of combat.combatants) {
+    if (actor?.type !== "character") continue;
+    for (const name of await actor.endRoundEffects(combat.round)) ended.push({ actor: actor.name, name });
+  }
+  if (ended.length) {
+    const esc = foundry.utils.escapeHTML;
+    await ChatMessage.create({ content: `<div class="ghrpg chat-roll">
+<h3 class="roll-title"><i class="fas fa-hourglass-end"></i> ${game.i18n.format("GHRPG.Lasting.RoundSummary", { round: combat.round })}</h3>
+${ended.map(e => `<div class="roll-note"><strong>${esc(e.actor)}</strong>: ${esc(e.name)}</div>`).join("")}
+</div>` });
+  }
+
   // Advance round counter without triggering our hook (set phase to none first)
   await combat.setFlag(GHRPG_COMBAT_FLAG, "phase", "none");
   await combat.nextRound();

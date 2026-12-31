@@ -3,107 +3,106 @@
 
   {{!-- Selected slots --}}
   <div class="planning-slots">
-    <div class="planning-slot {{#if card0}}slot-filled{{/if}}" data-slot="0">
-      <div class="slot-label">Card 1
-        {{#if card0}}
-        <button type="button" class="slot-init-btn {{#if (eq initiativeSlot 0)}}init-active{{/if}}"
-                data-action="setInitiative" data-slot="0"
-                title="Use this card's initiative">
-          <i class="fas fa-flag"></i> {{card0.system.initiative}}
+    {{#with slotA}}
+    <div class="planning-slot {{#if card}}slot-filled{{/if}}" data-slot="{{index}}">
+      <div class="slot-label">{{label}}
+        {{#if card}}
+        <button type="button" class="slot-init-btn {{#if isInitiative}}init-active{{/if}}"
+                data-action="setInitiative" data-slot="{{index}}"
+                title="{{localize 'GHRPG.Planning.UseInitiative'}}">
+          <i class="fas fa-flag"></i> {{card.initiative}}
         </button>
         {{/if}}
       </div>
-      {{#if card0}}
-      <div class="slot-card">
-        <img class="slot-card-img" src="{{card0.img}}" />
+      {{#if card}}
+      <div class="slot-card" data-action="clearSlot" data-slot="{{index}}" title="{{localize 'GHRPG.Planning.TakeBack'}}">
+        <img class="slot-card-img" src="{{card.img}}" />
         <div class="slot-card-info">
-          <div class="slot-card-name">{{card0.name}}</div>
-          <div class="slot-card-action"><strong>▶</strong> {{card0.system.primaryAction}}</div>
-          <div class="slot-card-action"><strong>▷</strong> {{card0.system.secondaryAction}}</div>
+          <div class="slot-card-name">{{card.name}}</div>
+          <div class="slot-card-action"><strong>▶</strong> {{{card.primary}}}</div>
+          {{#if card.secondary}}<div class="slot-card-action"><strong>▷</strong> {{{card.secondary}}}</div>{{/if}}
         </div>
       </div>
       {{else}}
-      <div class="slot-empty">Click a card to assign</div>
+      <div class="slot-empty">{{localize "GHRPG.Planning.Empty"}}</div>
       {{/if}}
     </div>
+    {{/with}}
 
     <div class="planning-initiative">
       <div class="init-display">
-        <div class="init-label">Initiative</div>
-        <div class="init-value {{#unless initiative}}init-empty{{/unless}}">
-          {{#if initiative}}{{initiative}}{{else}}—{{/if}}
-        </div>
+        <div class="init-label">{{localize "GHRPG.Sheet.Initiative"}}</div>
+        <div class="init-value {{#unless initiative}}init-empty{{/unless}}">{{#if initiative}}{{initiative}}{{else}}—{{/if}}</div>
       </div>
     </div>
 
-    <div class="planning-slot {{#if card1}}slot-filled{{/if}}" data-slot="1">
-      <div class="slot-label">Card 2
-        {{#if card1}}
-        <button type="button" class="slot-init-btn {{#if (eq initiativeSlot 1)}}init-active{{/if}}"
-                data-action="setInitiative" data-slot="1"
-                title="Use this card's initiative">
-          <i class="fas fa-flag"></i> {{card1.system.initiative}}
+    {{#with slotB}}
+    <div class="planning-slot {{#if card}}slot-filled{{/if}}" data-slot="{{index}}">
+      <div class="slot-label">{{label}}
+        {{#if card}}
+        <button type="button" class="slot-init-btn {{#if isInitiative}}init-active{{/if}}"
+                data-action="setInitiative" data-slot="{{index}}"
+                title="{{localize 'GHRPG.Planning.UseInitiative'}}">
+          <i class="fas fa-flag"></i> {{card.initiative}}
         </button>
         {{/if}}
       </div>
-      {{#if card1}}
-      <div class="slot-card">
-        <img class="slot-card-img" src="{{card1.img}}" />
+      {{#if card}}
+      <div class="slot-card" data-action="clearSlot" data-slot="{{index}}" title="{{localize 'GHRPG.Planning.TakeBack'}}">
+        <img class="slot-card-img" src="{{card.img}}" />
         <div class="slot-card-info">
-          <div class="slot-card-name">{{card1.name}}</div>
-          <div class="slot-card-action"><strong>▶</strong> {{card1.system.primaryAction}}</div>
-          <div class="slot-card-action"><strong>▷</strong> {{card1.system.secondaryAction}}</div>
+          <div class="slot-card-name">{{card.name}}</div>
+          <div class="slot-card-action"><strong>▶</strong> {{{card.primary}}}</div>
+          {{#if card.secondary}}<div class="slot-card-action"><strong>▷</strong> {{{card.secondary}}}</div>{{/if}}
         </div>
       </div>
       {{else}}
-      <div class="slot-empty">Click a card to assign</div>
+      <div class="slot-empty">{{localize "GHRPG.Planning.Empty"}}</div>
       {{/if}}
     </div>
+    {{/with}}
   </div>
 
   {{!-- Action buttons --}}
   <div class="planning-actions">
     {{#if confirmed}}
-    <div class="planning-ready-badge"><i class="fas fa-check-circle"></i> Ready! Waiting for GM to reveal.</div>
+    <div class="planning-ready-badge"><i class="fas fa-check-circle"></i> {{localize "GHRPG.Planning.Ready"}}</div>
     <button type="button" class="reshuffle-btn" data-action="change">
-      <i class="fas fa-undo"></i> Change Selection
+      <i class="fas fa-undo"></i> {{localize "GHRPG.Planning.Change"}}
     </button>
     {{else}}
     <button type="button" class="card-restore-btn {{#unless canConfirm}}btn-disabled{{/unless}}"
             data-action="confirm" {{#unless canConfirm}}disabled{{/unless}}>
-      <i class="fas fa-check"></i> Confirm
+      <i class="fas fa-check"></i> {{localize "GHRPG.Planning.Confirm"}}
     </button>
     {{/if}}
   </div>
 
-  <div class="planning-divider">Available Cards</div>
+  <div class="planning-divider">{{localize "GHRPG.Planning.Available"}}</div>
 
   {{!-- Card list --}}
   <div class="planning-card-list">
-    {{#if cards.length}}
     {{#each cards}}
     <div class="plan-card-item {{#if selected}}card-selected{{/if}} {{#if slot0}}card-slot0{{/if}} {{#if slot1}}card-slot1{{/if}}"
-         data-item-id="{{id}}"
-         title="{{name}} — Initiative {{initiative}}">
+         data-item-id="{{id}}">
       <img class="plan-card-img" src="{{img}}" />
       <div class="plan-card-body">
         <div class="plan-card-name">
           {{name}}
-          {{#if (eq type "talent")}}<span class="plan-card-type-badge">Talent</span>{{/if}}
-          {{#if slot0}}<span class="plan-slot-badge slot0-badge">Card 1</span>{{/if}}
-          {{#if slot1}}<span class="plan-slot-badge slot1-badge">Card 2</span>{{/if}}
+          {{#if typeLabel}}<span class="plan-card-type-badge">{{typeLabel}}</span>{{/if}}
+          {{#if slot0}}<span class="plan-slot-badge slot0-badge">{{localize "GHRPG.Planning.Card"}} 1</span>{{/if}}
+          {{#if slot1}}<span class="plan-slot-badge slot1-badge">{{localize "GHRPG.Planning.Card"}} 2</span>{{/if}}
         </div>
         <div class="plan-card-init"><i class="fas fa-flag"></i> {{initiative}}</div>
-        <div class="plan-card-primary"><strong>▶</strong> {{primary}}</div>
+        <div class="plan-card-primary"><strong>▶</strong> {{{primary}}}</div>
         {{#if secondary}}
-        <div class="plan-card-secondary"><strong>▷</strong> {{secondary}}</div>
+        <div class="plan-card-secondary"><strong>▷</strong> {{{secondary}}}</div>
         {{/if}}
       </div>
     </div>
-    {{/each}}
     {{else}}
-    <p class="planning-empty">No prepared skills or talents available. Rest to prepare skills first.</p>
-    {{/if}}
+    <p class="planning-empty">{{localize "GHRPG.Planning.None"}}</p>
+    {{/each}}
   </div>
 
 </div>

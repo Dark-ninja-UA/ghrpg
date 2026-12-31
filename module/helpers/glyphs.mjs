@@ -38,13 +38,40 @@ export const GLYPH_GROUPS = {
                "regenerate","safeguard","strengthen","stun","ward","wound"],
   elements:   ["air","dark","earth","fire","ice","light"],
   actions:    ["attack","damage","heal","move","jump","fly","range","target","aoe",
-               "shield","retaliate","push","pull","pierce","loot","recover","refresh"],
+               "shield","retaliate","push","pull","pierce","loot","recover","refresh",
+               "teleport","taunt"],
+  keywords:   ["advantage","disadvantage","round","persistent","lose","wild"],
+  slots:      ["head","body","hand","feet","small"],
 };
 
 export const GLYPH_KEYS = new Set(Object.values(GLYPH_GROUPS).flat());
 
+/** Glyphs that also have an "is active" form, written `[fire active]`. */
+const ACTIVE_GLYPHS = new Set([...GLYPH_GROUPS.elements, "wild"]);
+
+/** Labels supplied by registerGlyphs(), which have no entry in our language files. */
+const CUSTOM_LABELS = {};
+
+/**
+ * Add glyphs from outside the system (class-specific icons belong to a content module).
+ * @param {Record<string, {label: string, img?: string}>} glyphs  lowercase a-z keys
+ */
+export function registerGlyphs(glyphs = {}) {
+  for (const [key, { label, img } = {}] of Object.entries(glyphs)) {
+    if (!/^[a-z]+$/.test(key)) {
+      console.warn(`GHRPG | glyph key "${key}" ignored: only lowercase a-z works in a shortcode`);
+      continue;
+    }
+    if (!GLYPH_KEYS.has(key)) (GLYPH_GROUPS.custom ??= []).push(key);
+    GLYPH_KEYS.add(key);
+    if (label) CUSTOM_LABELS[key] = label;
+    if (img)   ICON_GLYPHS[key]   = img;
+  }
+}
+
 /** Human label for a glyph, reusing the condition/element strings already translated. */
 export function glyphLabel(key) {
+  if (CUSTOM_LABELS[key]) return game.i18n?.localize(CUSTOM_LABELS[key]) ?? CUSTOM_LABELS[key];
   const paths = [`GHRPG.Glyphs.${key}`, `GHRPG.Elements.${key}`, `GHRPG.ConditionNames.${key}`];
   for (const p of paths) {
     const s = game.i18n?.localize(p);
@@ -56,22 +83,28 @@ export function glyphLabel(key) {
 /**
  * HTML for one glyph.
  * @param {string} key
- * @param {string|number} [amount] - optional trailing number, e.g. `[heal 2]`
+ * @param {string|number} [amount] - optional trailing number, e.g. `[heal 2]`, or the word
+ *                                   "active" for an element that has to be in play
  * @returns {string|null} null when the key is not a glyph, so callers leave the text alone
  */
 export function glyphHTML(key, amount) {
   if (!GLYPH_KEYS.has(key)) return null;
-  const label = glyphLabel(key);
+  const active = String(amount ?? "").toLowerCase() === "active";
+  if (active && !ACTIVE_GLYPHS.has(key)) return null;
+  if (active) amount = "";
+  const label = escapeHTML(active
+    ? game.i18n.format("GHRPG.Glyph.ActiveElement", { element: glyphLabel(key) })
+    : glyphLabel(key));
   const img   = ICON_GLYPHS[key];
   const num   = (amount ?? "") === "" ? "" : ` <span class="ghrpg-glyph-num">${amount}</span>`;
   const inner = img
     ? `<img src="${img}" alt="${label}" />`
     : `<span class="ghrpg-glyph-text">${label}</span>`;
-  return `<span class="ghrpg-glyph glyph-${key}${img ? "" : " glyph-no-art"}" `
+  return `<span class="ghrpg-glyph glyph-${key}${img ? "" : " glyph-no-art"}${active ? " glyph-active" : ""}" `
        + `data-glyph="${key}" title="${label}">${inner}${num}</span>`;
 }
 
-const SHORTCODE = /\[([a-z]+)(?:\s+(\d+))?\]/gi;
+const SHORTCODE = /\[([a-z]+)(?:\s+(\d+|active))?\]/gi;
 
 function escapeHTML(text) {
   return String(text)

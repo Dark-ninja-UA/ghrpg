@@ -7,6 +7,8 @@
 import { buildDeck, PERK_DEFINITIONS } from "../helpers/modifier-deck.mjs";
 import { resolveRefSync, sameRef } from "../helpers/uuid.mjs";
 import { LevelUpDialog } from "../apps/level-up-dialog.mjs";
+import { attributeTest, resistCondition } from "../apps/roll-dialog.mjs";
+import { GHRPGItem } from "../documents/item.mjs";
 import { effectTagsHTML } from "../helpers/glyphs.mjs";
 import { BASE_DECK_REMOVABLE } from "../apps/perk-editor.mjs";
 
@@ -27,6 +29,16 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
       useTalent:       GHRPGCharacterSheet._onUseTalent,
       togglePrepared:  GHRPGCharacterSheet._onTogglePrepared,
       recoverSkill:    GHRPGCharacterSheet._onRecoverSkill,
+      toggleBackground: GHRPGCharacterSheet._onToggleBackground,
+      tickLasting:     GHRPGCharacterSheet._onTickLasting,
+      endLasting:      GHRPGCharacterSheet._onEndLasting,
+      useItem:         GHRPGCharacterSheet._onUseItem,
+      recoverItem:     GHRPGCharacterSheet._onRecoverItem,
+      toggleEquipped:  GHRPGCharacterSheet._onToggleEquipped,
+      resistCondition: GHRPGCharacterSheet._onResistCondition,
+      addCounter:      GHRPGCharacterSheet._onAddCounter,
+      stepCounter:     GHRPGCharacterSheet._onStepCounter,
+      removeCounter:   GHRPGCharacterSheet._onRemoveCounter,
       syncHpFromClass: GHRPGCharacterSheet._onSyncHpFromClass,
       quickBreath:     GHRPGCharacterSheet._onQuickBreath,
       fullRest:        GHRPGCharacterSheet._onFullRest,
@@ -111,6 +123,16 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     this.element.querySelectorAll("input[name], select[name], textarea[name]").forEach(input => {
       input.addEventListener("change", () => this._saveField(input));
     });
+    // Counters live in one array, which a dotted path cannot update safely
+    this.element.querySelectorAll("[data-counter-field]").forEach(input => {
+      input.addEventListener("change", () => {
+        const index = Number(input.closest("[data-counter-index]")?.dataset.counterIndex);
+        const field = input.dataset.counterField;
+        this._updateCounter(index, c => {
+          c[field] = field === "label" ? input.value : Math.max(0, Number(input.value) || 0);
+        });
+      });
+    });
     // HP bar live update
     const hpValueInput = this.element.querySelector("[name='system.hp.value']");
     const hpMaxInput   = this.element.querySelector("[name='system.hp.max']");
@@ -146,7 +168,7 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     if (!name) return;
     let value;
     if (input.type === "checkbox") value = input.checked;
-    else if (input.type === "number") value = input.value === "" ? null : Number(input.value);
+    else if (input.type === "number" || input.dataset.dtype === "Number") value = input.value === "" ? null : Number(input.value);
     else value = input.value;
 
     // Detect ancestry / class change before saving
@@ -291,7 +313,29 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     const talents     = actor.items.filter(i => i.type === "talent")
                                    .sort((a,b) => (a.system.initiative??99)-(b.system.initiative??99));
     const backgrounds = actor.items.filter(i => i.type === "background");
-    const equipment   = actor.items.filter(i => i.type === "equipment");
+    const equipment   = actor.items.filter(i => i.type === "equipment")
+      .sort((a, b) => (b.system.equipped - a.system.equipped) || a.name.localeCompare(b.name));
+    const slotName    = key => game.i18n.localize(`GHRPG.Equip.Slot.${key}`);
+    const equipmentLoad = actor.getEquipmentLoad().map(r => ({ ...r, label: slotName(r.key) }));
+    const equipmentRows = equipment.map(i => ({
+      id: i.id, name: i.name, system: i.system, slotLabel: slotName(i.system.slot),
+      actionLabel: game.i18n.localize(`GHRPG.Equip.Action.${i.system.actionType || "primary"}`),
+      maxUses: i.maxUses, usesLeft: Math.max(0, i.maxUses - (i.system.uses?.value ?? 0)),
+      // An always-active item with no charges has nothing to press
+      canUse:     i.isReady && (i.system.actionType !== "passive" || i.maxUses > 0),
+      canRecover: !i.system.consumed && !i.system.lost && i.system.expended,
+    }));
+    // What each skill leaves behind when used, and what is running right now
+    const lastingInfo = Object.fromEntries(skills.map(s => {
+      const play = s.system.inPlay ?? {};
+      return [s.id, {
+        primary:   GHRPGItem.lastingLabel(s.system.lasting?.primary),
+        secondary: GHRPGItem.lastingLabel(s.system.lasting?.secondary),
+        active:    !!play.active,
+        counted:   play.active && play.remaining > 0,
+        now:       play.active ? GHRPGItem.lastingLabel({ type: play.type, unit: play.unit, limit: play.remaining }) : "",
+      }];
+    }));
 
     // Build ancestry options dynamically from world Ancestry items
     const ancestryItems = game.items.filter(i => i.type === "ancestry").sort((a,b) => a.name.localeCompare(b.name));
@@ -349,6 +393,7 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
         hasDetail:   removes.length > 0 || adds.length > 0,
       };
     });
+    const factionTierOptions = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V" };
     const factionOptions  = ["","keepers","guild","freebooters","shields","sect","university","robins"];
 
     const activeTab = this.tabGroups.sheet ?? "stats";
@@ -371,10 +416,11 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
       discardList,
       removedDefaults,
       allPerks, selectedPerks,
-      skills, talents, backgrounds, equipment, preparedSkillCount, preparedAncestry, preparedClass,
+      skills, talents, backgrounds, equipmentRows, equipmentLoad, lastingInfo, preparedSkillCount, preparedAncestry, preparedClass,
       activeTab,
       tabs,
-      ancestryOptions, classOptions, factionOptions,
+      ancestryOptions, classOptions, factionOptions, factionTierOptions,
+      counters: (system.counters ?? []).map((c, index) => ({ ...c, index })),
       selectedAncestry, selectedAncestryRef, ancestrySkillIds, ancestryTalentIds,
       selectedClass, selectedClassRef, classSkillIds, classTalentIds,
       classPerks, basePerkPoints, totalPerkPoints, usedPerkPoints, availablePerkPoints,
@@ -416,14 +462,11 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
 
   static async _onRollAttribute(event, target) {
     const attrKey = target.dataset.attribute;
-    if (!attrKey) return;
-    const result = await GHRPGCharacterSheet._showRollDialog({
-      title:     (game.i18n.localize(`GHRPG.Attributes.${attrKey}`) || attrKey) + " Test",
-      baseValue: this.actor.system.attributes?.[attrKey]?.value ?? 0,
-      showTN: true, showAttack: false
-    });
-    if (!result) return;
-    await this.actor.rollAttributeTest(attrKey, result);
+    if (attrKey) await attributeTest(this.actor, attrKey);
+  }
+
+  static async _onResistCondition(event, target) {
+    await resistCondition(this.actor, target.dataset.condition);
   }
 
   static async _onDrawCard(event, target) {
@@ -489,6 +532,62 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
     if (!item) return;
     await item.update({ "system.expended": false });
     this.render();
+  }
+
+  /** The embedded item whose row the clicked button sits in. */
+  _rowItem(target) {
+    return this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
+  }
+
+  static async _onToggleBackground(event, target) {
+    const item = this._rowItem(target);
+    if (item) await item.update({ "system.expended": !item.system.expended });
+  }
+
+  static async _onTickLasting(event, target) { await this._rowItem(target)?.tickLasting(); }
+  static async _onEndLasting(event, target)  { await this._rowItem(target)?.endLasting(); }
+  static async _onUseItem(event, target)     { await this._rowItem(target)?.useEquipment(); }
+
+  static async _onRecoverItem(event, target) {
+    await this._rowItem(target)?.update({ "system.expended": false, "system.uses.value": 0 });
+  }
+
+  /** Equip or stow an item. Going over a slot limit only warns: the table may have reasons. */
+  static async _onToggleEquipped(event, target) {
+    const item = this._rowItem(target);
+    if (!item) return;
+    await item.update({ "system.equipped": !item.system.equipped });
+    const key = item.system.equipped ? item.system.slot : "pack";
+    const row = this.actor.getEquipmentLoad().find(r => r.key === key);
+    if (row?.over) ui.notifications.warn(game.i18n.format("GHRPG.Equip.Over", {
+      slot: game.i18n.localize(`GHRPG.Equip.Slot.${key}`), used: row.used, max: row.max,
+    }));
+  }
+
+  async _updateCounter(index, change) {
+    const counters = foundry.utils.deepClone(this.actor.system.counters ?? []);
+    if (!counters[index]) return;
+    change(counters[index], counters);
+    await this.actor.update({ "system.counters": counters });
+  }
+
+  static async _onAddCounter() {
+    const counters = foundry.utils.deepClone(this.actor.system.counters ?? []);
+    counters.push({ label: game.i18n.localize("GHRPG.Counter.New"), value: 0, max: 0 });
+    await this.actor.update({ "system.counters": counters });
+  }
+
+  static async _onStepCounter(event, target) {
+    const index = Number(target.closest("[data-counter-index]")?.dataset.counterIndex);
+    await this._updateCounter(index, c => {
+      const next = (Number(c.value) || 0) + Number(target.dataset.step);
+      c.value = Math.clamp(next, 0, c.max > 0 ? c.max : Infinity);
+    });
+  }
+
+  static async _onRemoveCounter(event, target) {
+    const index = Number(target.closest("[data-counter-index]")?.dataset.counterIndex);
+    await this._updateCounter(index, (c, all) => all.splice(index, 1));
   }
 
   static async _onSyncHpFromClass(event, target) {
@@ -619,9 +718,7 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
   static async _onRollAttack(event, target) {
     const item       = this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
     const baseAttack = Number(target.dataset.attack ?? 0);
-    const result = await GHRPGCharacterSheet._showRollDialog({
-      title: item?.name ?? "Attack", baseValue: baseAttack, showTN: false, showAttack: true
-    });
+    const result = await GHRPGCharacterSheet._showAttackDialog({ title: item?.name ?? "Attack", baseValue: baseAttack });
     if (!result) return;
     await this.actor.rollAttack(result.attack ?? baseAttack, { mode: result.mode, bonus: result.bonus, label: item?.name ?? "Attack" });
   }
@@ -712,37 +809,31 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
   // ── Roll dialog ─────────────────────────────────────────────────
 
   /**
-   * Ask for roll parameters.
-   * @returns {Promise<{mode:string, bonus:number, tn:number|null, attack:number}|null>} null when dismissed
+   * Ask for attack parameters. Attribute tests have their own dialog (apps/roll-dialog.mjs).
+   * @returns {Promise<{mode:string, bonus:number, attack:number}|null>} null when dismissed
    */
-  static async _showRollDialog({ title, baseValue, showTN, showAttack }) {
-    const content = `<div style="display:flex;flex-direction:column;gap:8px;padding:8px">
-          ${showAttack
-            ? `<div><label style="font-size:11px;color:#888;display:block">Base Attack</label><input type="number" name="attack" value="${baseValue}" style="padding:4px 8px;width:100%"/></div>`
-            : `<div style="font-size:13px;color:#c8922a">Base score: <strong>${baseValue}</strong></div>`}
-          <div><label style="font-size:11px;color:#888;display:block">Bonus</label><input type="number" name="bonus" value="0" style="padding:4px 8px;width:100%"/></div>
-          ${showTN ? `<div><label style="font-size:11px;color:#888;display:block">Target Number (TN)</label><input type="number" name="tn" placeholder="leave blank to skip" style="padding:4px 8px;width:100%"/></div>` : ""}
-          <div><label style="font-size:11px;color:#888;display:block">Mode</label><select name="mode" style="padding:4px 8px;width:100%"><option value="normal">Normal</option><option value="advantage">Advantage ⬆</option><option value="disadvantage">Disadvantage ⬇</option></select></div>
-        </div>`;
+  static async _showAttackDialog({ title, baseValue }) {
+    const t = key => game.i18n.localize(`GHRPG.Dialog.${key}`);
+    const content = `<div class="roll-dialog-body">
+      <label class="rd-field"><span>${t("AttackValue")}</span><input type="number" name="attack" value="${baseValue}" /></label>
+      <label class="rd-field"><span>${t("Bonus")}</span><input type="number" name="bonus" value="0" /></label>
+      <label class="rd-field"><span>${t("Mode")}</span><select name="mode">
+        <option value="normal">${t("Normal")}</option>
+        <option value="advantage">${t("Advantage")}</option>
+        <option value="disadvantage">${t("Disadvantage")}</option></select></label>
+    </div>`;
     const result = await foundry.applications.api.DialogV2.wait({
-      window: { title },
-      content,
-      rejectClose: false,
+      window: { title }, classes: ["ghrpg", "ghrpg-dialog"], content, rejectClose: false,
       buttons: [
-        { action: "roll", icon: "fas fa-dice", label: "Roll", default: true,
+        { action: "roll", icon: "fas fa-dice", label: t("Roll"), default: true,
           callback: (event, button) => {
             const f = button.form.elements;
-            return {
-              mode:   f.mode.value,
-              bonus:  Number(f.bonus.value || 0),
-              tn:     f.tn?.value ? Number(f.tn.value) : null,
-              attack: f.attack ? Number(f.attack.value) : baseValue,
-            };
+            return { mode: f.mode.value, bonus: Number(f.bonus.value) || 0, attack: Number(f.attack.value) || 0 };
           } },
-        { action: "cancel", label: "Cancel" },
+        { action: "cancel", label: t("Cancel") },
       ],
     });
     // Closing yields null and Cancel yields its action name; only Roll returns an object
-    return typeof result === "object" ? result : null;
+    return result && typeof result === "object" ? result : null;
   }
 }

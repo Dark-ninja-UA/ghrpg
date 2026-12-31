@@ -39,6 +39,7 @@
     <div class="item-row skill-row
       {{#if system.expended}} skill-expended{{/if}}
       {{#if system.lost}} skill-lost{{/if}}
+      {{#if system.inPlay.active}} skill-in-play{{/if}}
       {{#if system.prepared}} skill-prepared{{/if}}"
       data-item-id="{{id}}">
 
@@ -68,12 +69,13 @@
           {{#if system.attrTest.attribute}}<span class="attr-test-badge" title="{{localize 'GHRPG.Sheet.AttrTest'}}">{{localize (concat "GHRPG.AttributeAbbr." system.attrTest.attribute)}}{{#if (gte system.attrTest.bonus 0)}} +{{else}} {{/if}}{{system.attrTest.bonus}}</span>{{/if}}
           {{#unless (eq system.lostOn "none")}}<span class="lost-badge" title="{{localize 'GHRPG.Sheet.LostOnHint'}}">LOST{{#if (eq system.lostOn "primary")}} (P){{/if}}{{#if (eq system.lostOn "secondary")}} (S){{/if}}</span>{{/unless}}
           {{#if system.lost}}<span class="lost-state-badge" title="{{localize 'GHRPG.Use.LostState'}}">{{localize "GHRPG.Use.Lost"}}</span>{{/if}}
-          {{#if system.expended}}<span class="expended-badge">Expended</span>{{/if}}
+          {{#if system.expended}}<span class="expended-badge">{{localize "GHRPG.Sheet.Expended"}}</span>{{/if}}
+          {{#with (lookup ../lastingInfo id)}}{{#if active}}<span class="in-play-badge" title="{{localize 'GHRPG.Lasting.InPlayHint'}}"><i class="fas fa-hourglass-half"></i> {{localize "GHRPG.Lasting.InPlay"}}: {{now}}</span>{{/if}}{{/with}}
         </div>
         <div class="skill-actions-preview">
-          <span class="action-primary"><strong>▶</strong> {{{glyphs system.primaryAction}}}{{{elementTags system.elements.primary}}}</span>
+          <span class="action-primary"><strong>▶</strong> {{{glyphs system.primaryAction}}}{{{elementTags system.elements.primary}}}{{#with (lookup ../lastingInfo id)}}{{#if primary}}<span class="lasting-tag"><i class="fas fa-hourglass-half"></i> {{primary}}</span>{{/if}}{{/with}}</span>
           {{#if system.secondaryAction}}
-          <span class="action-secondary"><strong>▷</strong> {{{glyphs system.secondaryAction}}}{{{elementTags system.elements.secondary}}}</span>
+          <span class="action-secondary"><strong>▷</strong> {{{glyphs system.secondaryAction}}}{{{elementTags system.elements.secondary}}}{{#with (lookup ../lastingInfo id)}}{{#if secondary}}<span class="lasting-tag"><i class="fas fa-hourglass-half"></i> {{secondary}}</span>{{/if}}{{/with}}</span>
           {{/if}}
         </div>
       </div>
@@ -85,7 +87,12 @@
 
       {{!-- Controls --}}
       <div class="skill-controls">
-        {{#if system.prepared}}
+        {{#if system.inPlay.active}}
+          {{#if system.inPlay.remaining}}
+          <button type="button" class="btn-sm btn-recover" data-action="tickLasting" title="{{localize 'GHRPG.Lasting.Tick'}}">−1</button>
+          {{/if}}
+          <button type="button" class="btn-sm btn-recover" data-action="endLasting" title="{{localize 'GHRPG.Lasting.End'}}"><i class="fas fa-stop"></i></button>
+        {{else if system.prepared}}
           {{#if system.lost}}
             <span class="lost-note" title="{{localize 'GHRPG.Use.NeedsFullRest'}}"><i class="fas fa-skull"></i></span>
           {{else if system.expended}}

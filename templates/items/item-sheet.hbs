@@ -70,6 +70,17 @@
           </div>
           {{/each}}
         </div>
+        <div class="lasting-fields">
+          <label class="prog-field" title="{{localize 'GHRPG.Lasting.FieldHint'}}"><span>{{localize "GHRPG.Lasting.Field"}}</span>
+            <select name="system.lasting.{{action}}.type">{{selectOptions typeOptions selected=lasting.type}}</select>
+          </label>
+          {{#if lasting.persistent}}
+          <label class="prog-field" title="{{localize 'GHRPG.Lasting.LimitHint'}}"><span>{{localize "GHRPG.Lasting.Limit"}}</span>
+            <input type="number" name="system.lasting.{{action}}.limit" value="{{lasting.limit}}" min="0" />
+          </label>
+          <select class="lasting-unit" name="system.lasting.{{action}}.unit">{{selectOptions unitOptions selected=lasting.unit}}</select>
+          {{/if}}
+        </div>
       </div>
       {{/each}}
     </div>
@@ -223,7 +234,7 @@
       </div>
       <div class="form-group narrow">
         <label>Bonus</label>
-        <input type="number" name="system.bonus" value="{{system.bonus}}" min="2" max="4" />
+        <input type="number" name="system.bonus" value="{{system.bonus}}" min="0" max="9" />
       </div>
       <div class="form-group check-group">
         <label><input type="checkbox" name="system.master" {{#if system.master}}checked{{/if}} /> {{localize "GHRPG.Sheet.MasterBackground"}}</label>
@@ -267,16 +278,37 @@
       </div>
     </div>
     <div class="form-group">
-      <label>Effect</label>
+      <label>{{localize "GHRPG.Equip.Effect"}}</label>
       <textarea name="system.effect" class="action-textarea">{{system.effect}}</textarea>
+    </div>
+    {{> "systems/ghrpg/templates/items/parts/glyph-palette.hbs"}}
+    {{#if effectPreview}}
+    <div class="glyph-preview">
+      <span class="glyph-preview-label">{{localize "GHRPG.Glyph.Preview"}}</span>
+      <div class="glyph-preview-line">{{{effectPreview}}}</div>
+    </div>
+    {{/if}}
+    <div class="form-row">
+      <div class="form-group">
+        <label>{{localize "GHRPG.Equip.ActionType"}}</label>
+        <select name="system.actionType">{{selectOptions actionTypeOptions selected=system.actionType}}</select>
+      </div>
+      <div class="form-group narrow">
+        <label title="{{localize 'GHRPG.Equip.InitiativeHint'}}">{{localize "GHRPG.Sheet.Initiative"}}</label>
+        <input type="number" name="system.initiative" value="{{system.initiative}}" min="0" max="99" />
+      </div>
+      <div class="form-group narrow">
+        <label title="{{localize 'GHRPG.Equip.SpaceHint'}}">{{localize "GHRPG.Equip.Space"}}</label>
+        <input type="number" name="system.space" value="{{system.space}}" min="0" step="any" />
+      </div>
     </div>
     <div class="form-row">
       <div class="form-group narrow">
-        <label>Uses per Scene</label>
+        <label title="{{localize 'GHRPG.Equip.MaxUsesHint'}}">{{localize "GHRPG.Equip.MaxUses"}}</label>
         <input type="number" name="system.uses.max" value="{{system.uses.max}}" min="0" />
       </div>
       <div class="form-group narrow">
-        <label>Current Uses</label>
+        <label>{{localize "GHRPG.Equip.Used"}}</label>
         <input type="number" name="system.uses.value" value="{{system.uses.value}}" min="0" />
       </div>
     </div>
@@ -284,7 +316,11 @@
       <label><input type="checkbox" name="system.equipped"   {{#if system.equipped}}checked{{/if}} /> {{localize "GHRPG.Sheet.Equipped"}}</label>
       <label><input type="checkbox" name="system.consumable" {{#if system.consumable}}checked{{/if}} /> {{localize "GHRPG.Sheet.Consumable"}}</label>
       <label><input type="checkbox" name="system.alchemic"   {{#if system.alchemic}}checked{{/if}} /> {{localize "GHRPG.Sheet.Alchemic"}}</label>
-      <label><input type="checkbox" name="system.expended"   {{#if system.expended}}checked{{/if}} />   Expended</label>
+      <label><input type="checkbox" name="system.expended"   {{#if system.expended}}checked{{/if}} /> {{localize "GHRPG.Sheet.Expended"}}</label>
+      {{#if isHand}}<label><input type="checkbox" name="system.twoHanded" {{#if system.twoHanded}}checked{{/if}} /> {{localize "GHRPG.Equip.TwoHanded"}}</label>{{/if}}
+      <label title="{{localize 'GHRPG.Equip.LoseOnUseHint'}}"><input type="checkbox" name="system.loseOnUse" {{#if system.loseOnUse}}checked{{/if}} /> {{localize "GHRPG.Equip.LoseOnUse"}}</label>
+      <label title="{{localize 'GHRPG.Use.LostState'}}"><input type="checkbox" name="system.lost" {{#if system.lost}}checked{{/if}} /> {{localize "GHRPG.Use.Lost"}}</label>
+      <label><input type="checkbox" name="system.consumed" {{#if system.consumed}}checked{{/if}} /> {{localize "GHRPG.Equip.Consumed"}}</label>
     </div>
     <div class="form-group">
       <label>{{localize "GHRPG.Sheet.CraftingType"}}</label>
@@ -397,6 +433,20 @@
           <input type="number" name="system.startingAttributes.{{@key}}"
                  value="{{this}}" min="0" max="7" class="class-attr-input" />
         </div>
+        {{/each}}
+      </div>
+    </div>
+
+    {{!-- Element affinities: easier to infuse as a basic action --}}
+    <div class="ancestry-links-section">
+      <h3 class="ancestry-links-title">
+        <i class="fas fa-hand-sparkles"></i> {{localize "GHRPG.Infuse.Affinities"}}
+        <span class="ancestry-link-hint">{{localize "GHRPG.Infuse.AffinitiesHint"}}</span>
+      </h3>
+      <div class="element-slot-buttons">
+        {{#each affinityChips}}
+        <button type="button" class="element-chip {{#if active}}is-active{{/if}}" data-action="toggleAffinity"
+                data-element="{{key}}" title="{{label}}">{{{html}}}</button>
         {{/each}}
       </div>
     </div>

@@ -61,6 +61,7 @@
       <div class="conditions-group negative-group">
         <span class="cond-group-label negative-label">{{localize "GHRPG.Sheet.Negative"}}</span>
         {{#each conditions.negative}}
+        <span class="cond-wrap">
         <button type="button"
                 class="condition-btn negative cond-{{key}} {{#if active}}active{{/if}}"
                 data-action="toggleCondition"
@@ -69,9 +70,39 @@
           <img class="cond-icon-img" src="systems/ghrpg/icons/conditions/{{key}}.png" alt="{{label}}"/>
           <span class="cond-label">{{label}}</span>
         </button>
+        {{#if active}}
+        <button type="button" class="cond-resist" data-action="resistCondition" data-condition="{{key}}"
+                title="{{localize 'GHRPG.Resist.Button'}}"><i class="fas fa-shield-halved"></i></button>
+        {{/if}}
+        </span>
         {{/each}}
       </div>
     </div>
+  </div>
+
+  {{!-- ─── Counters: notes, charges, any class resource ─── --}}
+  <div class="section-block counters-section">
+    <h2 class="section-title">
+      {{localize "GHRPG.Counter.Title"}}
+      <button type="button" class="add-btn" data-action="addCounter" title="{{localize 'GHRPG.Counter.Add'}}"><i class="fas fa-plus"></i></button>
+    </h2>
+    {{#if counters.length}}
+    <div class="counter-list">
+      {{#each counters}}
+      <div class="counter-row" data-counter-index="{{index}}">
+        <input type="text" class="counter-name" data-counter-field="label" value="{{label}}" />
+        <button type="button" class="btn-sm" data-action="stepCounter" data-step="-1">−</button>
+        <input type="number" class="counter-num" data-counter-field="value" value="{{value}}" min="0" />
+        <button type="button" class="btn-sm" data-action="stepCounter" data-step="1">+</button>
+        <span class="counter-sep">/</span>
+        <input type="number" class="counter-num" data-counter-field="max" value="{{max}}" min="0" title="{{localize 'GHRPG.Counter.MaxHint'}}" />
+        <button type="button" class="btn-icon btn-danger" data-action="removeCounter" title="{{localize 'GHRPG.Counter.Remove'}}"><i class="fas fa-trash"></i></button>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <p class="empty-notice">{{localize "GHRPG.Counter.Empty"}}</p>
+    {{/if}}
   </div>
 
   {{!-- ─── Backgrounds ─── --}}
@@ -93,8 +124,11 @@
         <div class="item-desc">{{system.description}}</div>
         <div class="item-controls">
           <span class="expend-status {{#if system.expended}}expended{{/if}}">
-            {{#if system.expended}}Expended{{else}}+{{system.bonus}}{{/if}}
+            {{#if system.expended}}{{localize "GHRPG.Sheet.Expended"}}{{else}}+{{system.bonus}}{{/if}}
           </span>
+          <button type="button" class="btn-icon" data-action="toggleBackground"
+                  title="{{#if system.expended}}{{localize 'GHRPG.Sheet.RecoverSkill'}}{{else}}{{localize 'GHRPG.Use.Expend'}}{{/if}}">
+            <i class="fas {{#if system.expended}}fa-undo{{else}}fa-check{{/if}}"></i></button>
           <button type="button" class="btn-icon" data-action="editItem" title="Edit"><i class="fas fa-pen"></i></button>
           <button type="button" class="btn-icon btn-danger" data-action="deleteItem" title="Delete"><i class="fas fa-trash"></i></button>
         </div>
@@ -111,12 +145,12 @@
     <h2 class="section-title">{{localize "GHRPG.Sheet.Resting"}}</h2>
     <div class="rest-buttons">
       <div class="rest-btn quick-breath-btn" data-action="quickBreath" role="button" tabindex="0">
-        <div class="rest-btn-title"><i class="fas fa-wind"></i> Quick Breath</div>
-        <div class="rest-desc">Recover expended (non-lost) skills</div>
+        <div class="rest-btn-title"><i class="fas fa-wind"></i> {{localize "GHRPG.Sheet.QuickBreath"}}</div>
+        <div class="rest-desc">{{localize "GHRPG.Rest.QuickHint"}}</div>
       </div>
       <div class="rest-btn full-rest-btn" data-action="fullRest" role="button" tabindex="0">
-        <div class="rest-btn-title"><i class="fas fa-campfire"></i> Full Rest</div>
-        <div class="rest-desc">Recover all skills, reshuffle deck, restore HP</div>
+        <div class="rest-btn-title"><i class="fas fa-campfire"></i> {{localize "GHRPG.Sheet.FullRest"}}</div>
+        <div class="rest-desc">{{localize "GHRPG.Rest.FullHint"}}</div>
       </div>
     </div>
   </div>

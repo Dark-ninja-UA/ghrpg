@@ -1,7 +1,7 @@
 /**
  * ghrpg.mjs
  * Main entry point for Gloomhaven: The Roleplaying Game system.
- * Foundry VTT v13 (Build 351+)
+ * Foundry VTT v13 / v14
  */
 
 import { GHRPGActor }          from "./documents/actor.mjs";
@@ -16,7 +16,8 @@ import { GMDeckApp }            from "./apps/gm-deck.mjs";
 import { PerkEditorDialog }     from "./apps/perk-editor.mjs";
 import { registerCombatHooks, openPlanningDialogForActor } from "./apps/combat-tracker.mjs";
 import { toUuid }                from "./helpers/uuid.mjs";
-import { registerGlyphEnricher } from "./helpers/glyphs.mjs";
+import { registerGlyphEnricher, registerGlyphs } from "./helpers/glyphs.mjs";
+import { DEFAULT_ACTION_TYPE }   from "./helpers/rules.mjs";
 
 /* ─────────────────────────────────────────
    Hooks.once("init")
@@ -82,6 +83,8 @@ Hooks.once("init", () => {
 
   // ── Power-text shortcodes ([fire], [wound], [heal 2]) ────────
   registerGlyphEnricher();
+  // A content module can add its own icons: Hooks.on("ghrpg.registerGlyphs", add => add({...}))
+  Hooks.callAll("ghrpg.registerGlyphs", registerGlyphs);
 
   // ── Element Tracker world setting ────────────────────────────
   ElementTracker.registerSettings();
@@ -110,6 +113,7 @@ Hooks.once("init", () => {
     "systems/ghrpg/templates/apps/perk-editor.hbs",
     "systems/ghrpg/templates/apps/level-up.hbs",
     "systems/ghrpg/templates/apps/planning-dialog.hbs",
+    "systems/ghrpg/templates/apps/roll-dialog.hbs",
   ];
   foundry.applications.handlebars.loadTemplates(templates);
 
@@ -132,7 +136,7 @@ Hooks.once("ready", async () => {
 async function migrateWorld() {
   // Each entry is one migration step, gated on its own version so a world that already
   // ran an earlier step is never put through it twice.
-  const STEPS  = ["0.2.19", "0.2.20", "0.2.24", "0.2.26", "0.2.27"];
+  const STEPS  = ["0.2.19", "0.2.20", "0.2.24", "0.2.26", "0.2.27", "0.4.0"];
   const stored = game.settings.get("ghrpg", "systemMigrationVersion") || "0.0.0";
   const pending = STEPS.filter(v => foundry.utils.isNewerVersion(v, stored));
   if (!pending.length) return;
@@ -212,16 +216,38 @@ async function migrateWorld() {
     return u;
   };
 
+  // 0.4.0: the published rulebook halved Background bonuses (+2 → +1, master +4 → +2), and
+  // items became powers with their own action type. Only values that match the old rule are
+  // rewritten; a bonus somebody set by hand is left alone.
+  const finalRulesUpdate = (item) => {
+    const u = {};
+    if (!needs("0.4.0")) return u;
+    const sys = item._source.system ?? {};
+    if (item.type === "background") {
+      if (!sys.master && sys.bonus === 2) u["system.bonus"] = 1;
+      if (sys.master  && sys.bonus === 4) u["system.bonus"] = 2;
+    }
+    if (item.type === "equipment") {
+      const max = Number(sys.uses?.max) || 0;
+      u["system.actionType"] = DEFAULT_ACTION_TYPE[sys.slot] ?? "primary";
+      // Hand items are usable once per scene; before 0.4.0 the limit was rarely filled in.
+      if (sys.slot === "hand" && !max) u["system.uses.max"] = 1;
+      // uses.value now counts uses already made, so an available item starts at zero.
+      u["system.uses.value"] = sys.expended ? (max || 1) : 0;
+    }
+    return u;
+  };
+
   // World items
   for (const item of game.items) {
-    const u = { ...legacyItemUpdate(item), ...uuidListUpdate(item), ...uuidSourceUpdate(item), ...elementsUpdate(item) };
+    const u = { ...legacyItemUpdate(item), ...uuidListUpdate(item), ...uuidSourceUpdate(item), ...elementsUpdate(item), ...finalRulesUpdate(item) };
     if (Object.keys(u).length) { await item.update(u); migrated++; }
   }
 
   // Actors: own class/ancestry references, embedded items, auto-HP freeze
   for (const actor of game.actors) {
     const itemUpdates = actor.items
-      .map(i => ({ _id: i.id, ...legacyItemUpdate(i), ...uuidListUpdate(i), ...uuidSourceUpdate(i), ...elementsUpdate(i) }))
+      .map(i => ({ _id: i.id, ...legacyItemUpdate(i), ...uuidListUpdate(i), ...uuidSourceUpdate(i), ...elementsUpdate(i), ...finalRulesUpdate(i) }))
       .filter(u => Object.keys(u).length > 1);
     if (itemUpdates.length) { await actor.updateEmbeddedDocuments("Item", itemUpdates); migrated += itemUpdates.length; }
 
@@ -329,6 +355,7 @@ Hooks.once("ready", () => {
     },
 
     buildDeck,
+    registerGlyphs,
   };
 });
 

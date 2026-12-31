@@ -193,7 +193,10 @@
       "Curse": "CURSE — Treated as Null!",
       "Success": "Success (rolled {total} vs TN {tn})",
       "Failure": "Failure (rolled {total} vs TN {tn})",
-      "DrawTitle": "Modifier Draw"
+      "DrawTitle": "Modifier Draw",
+      "Spent": "Expended: {names}",
+      "WaningNote": "{element} is waning: TN +{n}",
+      "Card": "Card"
     },
     "Dialog": {
       "AttributeTest": "Attribute Test",
@@ -281,7 +284,12 @@
       "NothingNew": "This level brings no new choices — only HP and a perk point.",
       "HpManual": "auto-HP is off",
       "Done": "{name} reached level {level} — {count} item(s) added.",
-      "AtMax": "Already at the maximum level ({max})."
+      "AtMax": "Already at the maximum level ({max}).",
+      "Upgrades": "Talent upgrades",
+      "Kind": {
+        "skill": "Skills",
+        "talent": "Talents"
+      }
     },
     "Attr": {
       "Points": "Points",
@@ -311,7 +319,20 @@
       "pierce": "Pierce",
       "loot": "Loot",
       "recover": "Recover",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "teleport": "Teleport",
+      "taunt": "Taunt",
+      "advantage": "Advantage",
+      "disadvantage": "Disadvantage",
+      "round": "Round effect",
+      "persistent": "Persistent effect",
+      "lose": "Lose",
+      "wild": "Any element",
+      "head": "Head",
+      "body": "Body",
+      "hand": "Hand",
+      "feet": "Feet",
+      "small": "Small item"
     },
     "ConditionNames": {
       "bless": "Bless",
@@ -338,8 +359,12 @@
       "Group": {
         "conditions": "Conditions",
         "elements": "Elements",
-        "actions": "Actions"
-      }
+        "actions": "Actions",
+        "keywords": "Keywords",
+        "slots": "Slots",
+        "custom": "Extra"
+      },
+      "ActiveElement": "{element} (active)"
     },
     "Use": {
       "UsePrimary": "Use the primary action",
@@ -349,7 +374,12 @@
       "NoSecondary": "{name} has no secondary action.",
       "Lost": "LOST",
       "LostState": "Lost — recovered only by a Full Rest",
-      "NeedsFullRest": "Lost: needs a Full Rest"
+      "NeedsFullRest": "Lost: needs a Full Rest",
+      "AlreadyConsumed": "{name} has been consumed.",
+      "StillInPlay": "{name} is still in play — end its effect first.",
+      "ChooseElements": "Which active elements do you use?",
+      "Use": "Use",
+      "Expend": "Expend"
     },
     "Deck": {
       "FromPerk": "perk",
@@ -359,6 +389,128 @@
       "Adds": "Adds",
       "NetChange": "Net change:",
       "CardsPerTake": "cards per take"
+    },
+    "Bio": {
+      "Pronouns": "Pronouns",
+      "FactionTier": "Faction Tier",
+      "FactionBenefits": "Faction Benefits",
+      "Motivations": "Motivations",
+      "Notes": "Notes"
+    },
+    "Counter": {
+      "Title": "Counters",
+      "Add": "Add a counter",
+      "New": "New counter",
+      "Empty": "Charges, tokens or anything else worth counting.",
+      "MaxHint": "Limit (0 = none)",
+      "Remove": "Remove this counter"
+    },
+    "Equip": {
+      "Add": "Add Item",
+      "Equip": "Equip",
+      "Unequip": "Stow",
+      "Use": "Use this item",
+      "Effect": "Effect",
+      "ActionType": "Used as",
+      "InitiativeHint": "0 = no initiative. An item with an initiative can be chosen in the planning phase.",
+      "Space": "Space",
+      "SpaceHint": "Pack space this item takes while stowed. Fractions such as 0.5 are fine.",
+      "MaxUses": "Uses",
+      "MaxUsesHint": "Uses before the item is spent. 0 = unlimited.",
+      "Used": "Already used",
+      "UsesLeft": "Uses left",
+      "UseCount": "use {used} of {max}",
+      "TwoHanded": "Two-handed",
+      "LoseOnUse": "Lost when spent",
+      "LoseOnUseHint": "When the last use is gone the item is lost and needs a Full Rest.",
+      "Consumed": "Consumed",
+      "LoadHint": "Slots and pack space in use. Going over is flagged but never blocked.",
+      "Over": "{slot}: {used} of {max} — over the limit.",
+      "Slot": {
+        "head": "Head",
+        "body": "Body",
+        "hand": "Hand",
+        "feet": "Feet",
+        "small": "Small",
+        "pack": "Pack"
+      },
+      "Action": {
+        "primary": "Primary action",
+        "free": "Free action",
+        "passive": "Always active"
+      }
+    },
+    "Infuse": {
+      "Button": "Infuse",
+      "ButtonHint": "Basic action: test an Attribute to infuse this element (selected token, or your own character)",
+      "Title": "Infuse {element} ({attribute})",
+      "HintAffinity": "Your class has an affinity with this element: TN {tn}.",
+      "HintOther": "Your class has no affinity with this element: TN {tn}.",
+      "Success": "{element} is now strong.",
+      "Failure": "The element is not infused — the GM adds a complication.",
+      "NoActor": "Select your character's token first, or assign a character to your user.",
+      "Affinities": "Element Affinities",
+      "AffinitiesHint": "Elements this class infuses more easily"
+    },
+    "Lasting": {
+      "Field": "Lasts",
+      "FieldHint": "An action with a lasting effect keeps the skill in play; it is expended or lost only when the effect ends.",
+      "Limit": "For",
+      "LimitHint": "How many uses or rounds. 0 = until ended by hand or by a rest.",
+      "InPlay": "In play",
+      "InPlayHint": "The effect is active. The skill is spent when it ends.",
+      "Tick": "Mark one use or round",
+      "End": "End the effect",
+      "Ended": "{name}: the effect has ended.",
+      "RoundSummary": "Round {round}: effects ended",
+      "Type": {
+        "none": "Instant",
+        "round": "Round",
+        "persistent": "Persistent"
+      },
+      "Unit": {
+        "uses": "uses",
+        "rounds": "rounds"
+      }
+    },
+    "Planning": {
+      "Title": "Planning Phase",
+      "Card": "Card",
+      "Empty": "Click a card to assign",
+      "UseInitiative": "Use this card's initiative",
+      "TakeBack": "Click to take the card back",
+      "Ready": "Ready! Waiting for the GM to reveal.",
+      "Change": "Change Selection",
+      "Confirm": "Confirm",
+      "Available": "Available Cards",
+      "None": "No prepared skills, active talents or usable items.",
+      "Done": "{name}: planning confirmed, initiative {initiative}."
+    },
+    "Resist": {
+      "Button": "Try to resist (costs a Background)",
+      "Title": "Resist {condition} ({attribute})",
+      "Hint": "Expend one Background to make this test. A different Background may add its bonus.",
+      "TnHint": "The enemy's move + attack. Filled in when a single enemy is targeted.",
+      "NoBackground": "No Background left to expend.",
+      "Success": "{condition} is removed.",
+      "Failure": "{condition} stays."
+    },
+    "Rest": {
+      "QuickHint": "Recover everything expended (not lost); lasting effects end",
+      "FullHint": "Recover everything, lost included; reshuffle without Bless/Curse; full HP",
+      "QuickDone": "{name}: Quick Breath, recovered: {count}.",
+      "FullDone": "{name}: Full Rest complete."
+    },
+    "RollDialog": {
+      "Cost": "Background to expend (cost)",
+      "Skill": "Skill",
+      "Background": "Background",
+      "Element": "Uses an element",
+      "Bonus": "Other bonus",
+      "TN": "TN",
+      "Razor": "Razor's Edge (the Skill also gives advantage)",
+      "Before": "Score before the card: {total}",
+      "BeforeTn": "Score before the card: {total}. TN {tn}, the card must give {need} or more."
     }
   }
 }

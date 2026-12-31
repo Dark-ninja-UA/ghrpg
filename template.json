@@ -106,7 +106,12 @@
       "perks": [],
       "attributePoints": 6,
       "initiative": 0,
-      "bonusPerks": 0
+      "bonusPerks": 0,
+      "pronouns": "",
+      "motivations": "",
+      "factionTier": 1,
+      "factionBenefits": "",
+      "counters": []
     },
     "npc": {
       "templates": [
@@ -227,7 +232,27 @@
         "attribute": "",
         "bonus": 0
       },
-      "sourceId": ""
+      "sourceId": "",
+      "lasting": {
+        "primary": {
+          "type": "none",
+          "limit": 0,
+          "unit": "uses"
+        },
+        "secondary": {
+          "type": "none",
+          "limit": 0,
+          "unit": "uses"
+        }
+      },
+      "inPlay": {
+        "active": false,
+        "action": "",
+        "type": "",
+        "unit": "",
+        "remaining": 0,
+        "startedRound": 0
+      }
     },
     "talent": {
       "level": 1,
@@ -250,7 +275,7 @@
       "expended": false,
       "master": false,
       "prerequisite": "",
-      "bonus": 2
+      "bonus": 1
     },
     "equipment": {
       "slot": "hand",
@@ -259,7 +284,7 @@
       "effect": "",
       "uses": {
         "value": 0,
-        "max": 0,
+        "max": 1,
         "per": "scene"
       },
       "consumable": false,
@@ -267,7 +292,14 @@
       "equipped": false,
       "expended": false,
       "description": "",
-      "craftingType": ""
+      "craftingType": "",
+      "actionType": "primary",
+      "initiative": 0,
+      "twoHanded": false,
+      "space": 1,
+      "loseOnUse": false,
+      "lost": false,
+      "consumed": false
     },
     "ancestry": {
       "description": "",
@@ -300,7 +332,8 @@
       "skillIds": [],
       "talentIds": [],
       "progression": [],
-      "perks": []
+      "perks": [],
+      "affinities": []
     }
   }
 }

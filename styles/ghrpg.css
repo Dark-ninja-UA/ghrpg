@@ -1929,3 +1929,54 @@
   border-left: 2px solid var(--ghrpg-border-gold); border-radius: 0 3px 3px 0;
   line-height: 1.35; text-align: left;
 }
+
+/* ═══ 0.4.0 — lasting effects, items, test dialog ═══════════════ */
+.lasting-tag, .in-play-badge {
+  display: inline-flex; align-items: center; gap: 3px; margin-left: 4px;
+  font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: bold;
+}
+.lasting-tag   { background: #2a2436; border: 1px solid #6a55a0; color: #c3b2ee; }
+.in-play-badge { background: #143228; border: 1px solid #3aaa7a; color: #9fe3c4; }
+.skill-row.skill-in-play { border-left: 3px solid #3aaa7a; }
+.lasting-fields { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.lasting-fields .prog-field select, .lasting-fields .lasting-unit { width: auto; }
+.glyph-active { box-shadow: 0 0 0 1px var(--ghrpg-gold), 0 0 5px var(--ghrpg-gold); border-radius: 50%; }
+
+.equip-load { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.equip-load-chip {
+  font-size: 11px; padding: 2px 8px; border-radius: var(--radius);
+  background: var(--ghrpg-bg-section); border: 1px solid var(--ghrpg-border); color: var(--ghrpg-text-muted);
+}
+.equip-load-chip strong { color: var(--ghrpg-text); }
+.equip-load-chip.is-over { border-color: #e0a030; color: #e0a030; }
+.equip-load-chip.is-over strong { color: #e0a030; }
+
+.cond-wrap { display: inline-flex; align-items: stretch; gap: 2px; }
+.ghrpg .cond-resist { padding: 0 6px; font-size: 11px; color: var(--ghrpg-gold); border-color: var(--ghrpg-border-gold); }
+
+.counter-list { display: flex; flex-direction: column; gap: 4px; }
+.counter-row { display: flex; align-items: center; gap: 5px; }
+.counter-row .counter-name { flex: 1; min-width: 0; }
+.counter-row .counter-num { width: 48px; text-align: center; flex: 0 0 auto; }
+.counter-row button { flex: 0 0 auto; width: auto; }
+.counter-sep { color: var(--ghrpg-text-muted); }
+.bio-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.element-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ghrpg .infuse-test-btn { font-size: 10px; padding: 2px 4px; color: var(--ghrpg-text-muted); }
+.ghrpg .infuse-test-btn:hover { color: var(--ghrpg-gold); }
+
+.roll-dialog-body { display: flex; flex-direction: column; gap: 7px; }
+.roll-dialog-body .rd-field { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 8px; font-size: 12px; }
+.roll-dialog-body .rd-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.roll-dialog-body .rd-pair .rd-field { grid-template-columns: 1fr; gap: 3px; }
+.roll-dialog-body select, .roll-dialog-body input[type=number] { width: 100%; min-width: 0; }
+.rd-hint { font-size: 11px; font-style: italic; margin: 0; opacity: 0.85; }
+.rd-score { font-size: 13px; }
+.rd-summary { font-size: 12px; font-weight: bold; padding-top: 5px; border-top: 1px solid var(--ghrpg-border); }
+.ghrpg-check-row { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; }
+.ghrpg-check-state { opacity: 0.7; font-size: 11px; }
+.roll-note { font-size: 11px; margin-top: 3px; }
+
+.planning-slot .slot-card { cursor: pointer; }
+.level-up-entry.level-up-upgrade { cursor: default; }

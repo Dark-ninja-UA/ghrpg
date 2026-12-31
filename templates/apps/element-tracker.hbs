@@ -3,6 +3,7 @@
 
   <div class="element-grid">
     {{#each elements}}
+    <div class="element-cell">
     <button type="button"
             class="element-tile state-{{state}}{{#if isStrong}} is-strong{{/if}}{{#if isWaning}} is-waning{{/if}}"
             data-action="cycleElement"
@@ -24,6 +25,9 @@
       </div>
       <span class="el-state">{{stateLabel}}</span>
     </button>
+    <button type="button" class="infuse-test-btn" data-action="infuseTest" data-element="{{key}}"
+            title="{{localize 'GHRPG.Infuse.ButtonHint'}}"><i class="fas fa-hand-sparkles"></i> {{localize "GHRPG.Infuse.Button"}}</button>
+    </div>
     {{/each}}
   </div>
 

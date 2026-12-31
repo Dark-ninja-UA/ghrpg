@@ -1,5 +1,7 @@
 import { PerkEditorDialog } from "../apps/perk-editor.mjs";
 import { resolveRefSync, sameRef } from "../helpers/uuid.mjs";
+import { poolKindOf } from "../helpers/progression.mjs";
+import { BACKGROUND_BONUS, DEFAULT_ACTION_TYPE, ELEMENT_KEYS } from "../helpers/rules.mjs";
 import { GLYPH_GROUPS, glyphHTML, glyphLabel, enrichGlyphText } from "../helpers/glyphs.mjs";
 /**
  * item-sheet.mjs — GHRPGItemSheet, Foundry v13
@@ -22,6 +24,7 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
       removeProgRow: GHRPGItemSheet._onRemoveProgressionRow,
       unlinkProg:    GHRPGItemSheet._onUnlinkProgression,
       toggleElement: GHRPGItemSheet._onToggleElement,
+      toggleAffinity: GHRPGItemSheet._onToggleAffinity,
     }
   };
 
@@ -268,6 +271,13 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
     await this.item.update({ [`system.elements.${action}.${slot}`]: next });
   }
 
+  static async _onToggleAffinity(event, target) {
+    const element = target.dataset.element;
+    const current = this.item.system.affinities ?? [];
+    await this.item.update({ "system.affinities": current.includes(element)
+      ? current.filter(e => e !== element) : [...current, element] });
+  }
+
   static async _onUnlinkUpgrade(event, target) {
     await this.item.update({ "system.upgradesTo": "" });
   }
@@ -279,7 +289,30 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
     if (input.type === "checkbox") value = input.checked;
     else if (input.type === "number") value = input.value === "" ? null : Number(input.value);
     else value = input.value;
-    await this.item.update({ [name]: value });
+    await this.item.update({ [name]: value, ...this._followDefaults(name, value) });
+  }
+
+  /**
+   * Fields whose usual value depends on the one just changed. They follow along only while
+   * they still hold the old default, so a hand-set value survives. The visible input is
+   * changed too, because the form submits right after this and would write the old value back.
+   */
+  _followDefaults(name, value) {
+    const sys = this.item.system;
+    let field, before, after;
+    if (this.item.type === "background" && name === "system.master") {
+      field  = "bonus";
+      before = BACKGROUND_BONUS[value ? "normal" : "master"];
+      after  = BACKGROUND_BONUS[value ? "master" : "normal"];
+    } else if (this.item.type === "equipment" && name === "system.slot") {
+      field  = "actionType";
+      before = DEFAULT_ACTION_TYPE[sys.slot];
+      after  = DEFAULT_ACTION_TYPE[value];
+    }
+    if (!field || after === before || sys[field] !== before) return {};
+    const input = this.element.querySelector(`[name="system.${field}"]`);
+    if (input) input.value = after;
+    return { [`system.${field}`]: after };
   }
 
   async _prepareContext(options) {
@@ -311,8 +344,12 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
       // The choice pool carries over: at a given level the player picks from everything
       // introduced up to that level that nobody has taken yet, not just the new entries.
       // So a level-2 option left unchosen is still on the table at level 3.
-      let carryIn = 0;
+      // Skills and talents carry over separately (see helpers/progression.mjs).
+      const carry  = { skill: 0, talent: 0, any: 0 };
+      const kindOf = poolKindOf(system.progression ?? []);
       progression = (system.progression ?? []).map((row, index) => {
+        const kind     = kindOf(row);
+        const carryIn  = carry[kind];
         const level    = row.level ?? 2;
         const choose   = row.choose ?? 0;
         const tag      = entry => ({ ...entry, progRow: index });
@@ -321,9 +358,8 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
         const grants   = choose === 0 ? pool : Math.min(choose, pool);
         const carryOut = pool - grants;
         const overPool = choose > pool;
-        const poolLabel = game.i18n.format("GHRPG.Sheet.ProgressionPool", {
-          pool, new: newCount, carryIn, grants, carryOut
-        });
+        const poolLabel = (kind === "any" ? "" : `${game.i18n.localize(`GHRPG.LevelUp.Kind.${kind}`)}: `)
+          + game.i18n.format("GHRPG.Sheet.ProgressionPool", { pool, new: newCount, carryIn, grants, carryOut });
         const out = {
           index, level, choose,
           levelOptions: Array.fromRange(8, 2).map(l => ({ value: l, selected: l === level })),
@@ -331,7 +367,7 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
           talents: (row.talentUuids ?? []).map(linkRow).map(tag),
           newCount, pool, grants, carryOut, overPool, poolLabel,
         };
-        carryIn = carryOut;
+        carry[kind] = carryOut;
         return out;
       });
     }
@@ -351,24 +387,38 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
 
     // Element slots live per action, the same way lostOn/expendOn do: a power can infuse
     // on its attack and consume on its secondary, and the two must not be mixed up.
-    const ELEMENTS = ["air","dark","earth","fire","ice","light"];
     const buildSlots = (action) => ["infuse","consume"].map(slot => {
       const active = system.elements?.[action]?.[slot] ?? [];
       return {
         slot, action,
         label: game.i18n.localize(`GHRPG.Glyph.${slot === "infuse" ? "Infuse" : "Consume"}`),
-        options: ELEMENTS.map(key => ({
+        options: ELEMENT_KEYS.map(key => ({
           key, slot, action, label: glyphLabel(key), html: glyphHTML(key),
           active: active.includes(key),
         })),
       };
     });
+    const localized  = (prefix, keys) => Object.fromEntries(keys.map(k => [k, game.i18n.localize(`GHRPG.${prefix}.${k}`)]));
+    const typeOptions = localized("Lasting.Type", ["none", "round", "persistent"]);
+    const unitOptions = localized("Lasting.Unit", ["uses", "rounds"]);
+    const actionBlock = (action, labelKey) => {
+      const lasting = system.lasting?.[action] ?? {};
+      return {
+        action, label: game.i18n.localize(labelKey), slots: buildSlots(action),
+        lasting: { type: lasting.type || "none", limit: lasting.limit ?? 0, unit: lasting.unit || "uses",
+                   persistent: lasting.type === "persistent" },
+        typeOptions, unitOptions,
+      };
+    };
     const elementActions = item.type === "skill"
-      ? [{ action: "primary",   label: game.i18n.localize("GHRPG.Sheet.PrimaryAction"),   slots: buildSlots("primary") },
-         { action: "secondary", label: game.i18n.localize("GHRPG.Sheet.SecondaryAction"), slots: buildSlots("secondary") }]
+      ? [actionBlock("primary", "GHRPG.Sheet.PrimaryAction"), actionBlock("secondary", "GHRPG.Sheet.SecondaryAction")]
+      : null;
+    const affinityChips = item.type === "class"
+      ? ELEMENT_KEYS.map(key => ({ key, label: glyphLabel(key), html: glyphHTML(key), active: (system.affinities ?? []).includes(key) }))
       : null;
 
     // Live preview so the author sees what the shortcodes turn into
+    const effectPreview = item.type === "equipment" && system.effect ? enrichGlyphText(system.effect) : "";
     const actionPreview = (item.type === "skill" || item.type === "talent")
       ? { primary:   enrichGlyphText(system.primaryAction   ?? ""),
           secondary: enrichGlyphText(system.secondaryAction ?? "") }
@@ -390,7 +440,10 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
       ...context,
       item, system,
       categoryOptions: { occupation:"Occupation", origin:"Origin", social:"Social" },
-      slotOptions:     { head:"Head", body:"Body", feet:"Feet", hand:"Hand", small:"Small" },
+      slotOptions:     localized("Equip.Slot", ["head", "body", "hand", "feet", "small"]),
+      actionTypeOptions: localized("Equip.Action", ["primary", "free", "passive"]),
+      isHand:          system.slot === "hand",
+      affinityChips,
       rarityOptions:   { common:"Common", uncommon:"Uncommon", rare:"Rare", masterwork:"Masterwork", legendary:"Legendary" },
       sourceOptions:   { class:"Class Skill", ancestry:"Ancestry Skill", other:"Other" },
       lostOnOptions:   { none: actionScopeLabel("none"), primary: actionScopeLabel("primary"),
@@ -413,6 +466,7 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
       glyphPalette,
       elementActions,
       actionPreview,
+      effectPreview,
       startingAttributes: item.type === "class" ? system.startingAttributes : null,
     };
   }

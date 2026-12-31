@@ -1,0 +1,63 @@
+{{!-- templates/apps/roll-dialog.hbs — body of every Attribute test dialog --}}
+<div class="roll-dialog-body">
+  {{#if hint}}<p class="rd-hint">{{hint}}</p>{{/if}}
+  <div class="rd-score">{{attribute}}: <strong>{{score}}</strong></div>
+
+  {{#if askCost}}
+  <label class="rd-field"><span>{{localize "GHRPG.RollDialog.Cost"}}</span>
+    <select name="cost">
+      {{#each costs}}<option value="{{id}}">{{name}}</option>{{/each}}
+    </select>
+  </label>
+  {{/if}}
+
+  {{#if skills.length}}
+  <label class="rd-field"><span>{{localize "GHRPG.RollDialog.Skill"}}</span>
+    <select name="skill">
+      <option value="">—</option>
+      {{#each skills}}<option value="{{id}}">{{name}} (+{{bonus}})</option>{{/each}}
+    </select>
+  </label>
+  {{/if}}
+
+  {{#if backgrounds.length}}
+  <label class="rd-field"><span>{{localize "GHRPG.RollDialog.Background"}}</span>
+    <select name="background">
+      <option value="">—</option>
+      {{#each backgrounds}}<option value="{{id}}">{{name}} (+{{bonus}})</option>{{/each}}
+    </select>
+  </label>
+  {{/if}}
+
+  {{#if elements.length}}
+  <label class="rd-field"><span>{{localize "GHRPG.RollDialog.Element"}}</span>
+    <select name="element">
+      <option value="">—</option>
+      {{#each elements}}<option value="{{key}}">{{label}} ({{state}}{{#if waning}}, {{localize "GHRPG.RollDialog.TN"}} +{{../waningPenalty}}{{/if}})</option>{{/each}}
+    </select>
+  </label>
+  {{/if}}
+
+  <div class="rd-pair">
+    <label class="rd-field"><span>{{localize "GHRPG.RollDialog.Bonus"}}</span>
+      <input type="number" name="bonus" value="0" />
+    </label>
+    <label class="rd-field"><span title="{{tnHint}}">{{localize "GHRPG.RollDialog.TN"}}{{#if tnHint}} <i class="fas fa-circle-info"></i>{{/if}}</span>
+      <input type="number" name="tn" value="{{tn}}" placeholder="—" />
+    </label>
+  </div>
+
+  <label class="rd-field"><span>{{localize "GHRPG.Dialog.Mode"}}</span>
+    <select name="mode">
+      <option value="normal">{{localize "GHRPG.Dialog.Normal"}}</option>
+      <option value="advantage">{{localize "GHRPG.Dialog.Advantage"}}</option>
+      <option value="disadvantage">{{localize "GHRPG.Dialog.Disadvantage"}}</option>
+    </select>
+  </label>
+
+  {{#if skills.length}}
+  <label class="ghrpg-check-row"><input type="checkbox" name="razor" /> {{localize "GHRPG.RollDialog.Razor"}}</label>
+  {{/if}}
+
+  <div class="rd-summary"></div>
+</div>

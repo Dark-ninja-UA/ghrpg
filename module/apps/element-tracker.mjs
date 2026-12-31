@@ -35,6 +35,7 @@ export class ElementTracker extends HandlebarsApplicationMixin(ApplicationV2) {
       cycleElement:  ElementTracker._onCycleElement,
       decayAll:      ElementTracker._onDecayAll,
       resetAll:      ElementTracker._onResetAll,
+      infuseTest:    ElementTracker._onInfuseTest,
     }
   };
 
@@ -168,6 +169,18 @@ export class ElementTracker extends HandlebarsApplicationMixin(ApplicationV2) {
   static async _onCycleElement(event, target) {
     const key = target.closest("[data-element]")?.dataset.element;
     if (key) await ElementTracker.cycleElement(key);
+  }
+
+  /** Basic infuse action for the selected token's character, or the player's own. */
+  static async _onInfuseTest(event, target) {
+    const key   = target.dataset.element;
+    const actor = canvas.tokens?.controlled?.[0]?.actor ?? game.user.character;
+    if (!actor?.isOwner || actor.type !== "character") {
+      ui.notifications.warn(game.i18n.localize("GHRPG.Infuse.NoActor"));
+      return;
+    }
+    const { infuseTest } = await import("./roll-dialog.mjs");
+    await infuseTest(actor, key);
   }
 
   static async _onDecayAll(event, target) {

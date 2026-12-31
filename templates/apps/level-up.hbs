@@ -22,11 +22,25 @@
     <p class="level-up-empty">{{localize "GHRPG.LevelUp.NothingNew"}}</p>
     {{/if}}
 
+    {{#if upgrades.length}}
+    <div class="level-up-group">
+      <h3 class="level-up-group-title"><i class="fas fa-angles-up"></i> {{localize "GHRPG.LevelUp.Upgrades"}}</h3>
+      <div class="level-up-list">
+        {{#each upgrades}}
+        <div class="level-up-entry is-picked level-up-upgrade">
+          <img class="level-up-img" src="{{img}}" />
+          <span class="level-up-name">{{from}} <i class="fas fa-arrow-right"></i> {{to}}</span>
+        </div>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+
     {{#each groups}}
     <div class="level-up-group">
       <h3 class="level-up-group-title">
         <i class="fas {{#if (eq field "class")}}fa-shield-halved{{else}}fa-dna{{/if}}"></i>
-        {{sourceName}}
+        {{sourceName}}{{#if kindLabel}} — {{kindLabel}}{{/if}}
         <span class="level-up-counter">
           {{#if grantAll}}
             {{localize "GHRPG.LevelUp.GrantAll"}}

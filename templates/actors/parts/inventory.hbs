@@ -5,36 +5,44 @@
     <h2 class="section-title">{{localize "GHRPG.Sheet.Inventory"}}</h2>
     <div class="skill-actions-bar">
       <button type="button" class="add-btn" data-action="createItem" data-type="equipment">
-        <i class="fas fa-plus"></i> Add Item
+        <i class="fas fa-plus"></i> {{localize "GHRPG.Equip.Add"}}
       </button>
     </div>
   </div>
 
-  <p class="section-note">Max 5 additional items beyond equipped slots. Equipped: Head, Body, Feet, up to 2×Hand, 2×Small.</p>
+  {{!-- What is worn and carried against the limits. Over the limit is flagged, not blocked. --}}
+  <div class="equip-load" title="{{localize 'GHRPG.Equip.LoadHint'}}">
+    {{#each equipmentLoad}}
+    <span class="equip-load-chip load-{{key}} {{#if over}}is-over{{/if}}">{{label}} <strong>{{used}}/{{max}}</strong></span>
+    {{/each}}
+  </div>
 
-  {{#if equipment.length}}
+  {{#if equipmentRows.length}}
   <div class="items-list inventory-list">
-    {{#each equipment}}
-    <div class="item-row equipment-row {{#if system.equipped}}equipped{{/if}} {{#if system.expended}}expended{{/if}}"
+    {{#each equipmentRows}}
+    <div class="item-row equipment-row {{#if system.equipped}}equipped{{/if}} {{#if system.expended}}skill-expended{{/if}} {{#if system.consumed}}skill-expended{{/if}}"
          data-item-id="{{id}}">
 
-      <div class="equip-slot-badge slot-{{system.slot}}" title="Slot: {{system.slot}}">
-        {{#if (eq system.slot "head")}}🪖{{/if}}
-        {{#if (eq system.slot "body")}}🎽{{/if}}
-        {{#if (eq system.slot "feet")}}👢{{/if}}
-        {{#if (eq system.slot "hand")}}⚔{{/if}}
-        {{#if (eq system.slot "small")}}💍{{/if}}
+      <button type="button" class="prep-toggle {{#if system.equipped}}prepared{{/if}}" data-action="toggleEquipped"
+              title="{{#if system.equipped}}{{localize 'GHRPG.Equip.Unequip'}}{{else}}{{localize 'GHRPG.Equip.Equip'}}{{/if}}">
+        <i class="fas {{#if system.equipped}}fa-check-circle{{else}}fa-circle{{/if}}"></i>
+      </button>
+
+      <div class="skill-init-col">
+        {{#if system.initiative}}<span class="init-badge">{{system.initiative}}</span>{{else}}<span class="passive-badge">—</span>{{/if}}
       </div>
 
       <div class="skill-main-col">
         <div class="skill-name-row">
           <span class="skill-name">{{name}}</span>
+          <span class="skill-source-badge class">{{slotLabel}}{{#if system.twoHanded}} ×2{{/if}}</span>
           <span class="rarity-badge rarity-{{system.rarity}}">{{capitalize system.rarity}}</span>
-          {{#if system.equipped}}<span class="equipped-badge">Equipped</span>{{/if}}
-          {{#if system.expended}}<span class="expended-badge">Expended</span>{{/if}}
-          {{#if system.consumable}}<span class="consumable-badge">×{{system.uses.max}}</span>{{/if}}
+          {{#if maxUses}}<span class="consumable-badge" title="{{localize 'GHRPG.Equip.UsesLeft'}}">{{usesLeft}}/{{maxUses}}</span>{{/if}}
+          {{#if system.consumed}}<span class="lost-state-badge">{{localize "GHRPG.Equip.Consumed"}}</span>
+          {{else if system.lost}}<span class="lost-state-badge" title="{{localize 'GHRPG.Use.LostState'}}">{{localize "GHRPG.Use.Lost"}}</span>
+          {{else if system.expended}}<span class="expended-badge">{{localize "GHRPG.Sheet.Expended"}}</span>{{/if}}
         </div>
-        <div class="skill-actions-preview">{{system.effect}}</div>
+        <div class="skill-actions-preview"><span><em>{{actionLabel}}</em> {{{glyphs system.effect}}}</span></div>
       </div>
 
       <div class="skill-level-col">
@@ -42,6 +50,8 @@
       </div>
 
       <div class="skill-controls">
+        {{#if canUse}}<button type="button" class="btn-sm btn-use" data-action="useItem" title="{{localize 'GHRPG.Equip.Use'}}">▶</button>{{/if}}
+        {{#if canRecover}}<button type="button" class="btn-sm btn-recover" data-action="recoverItem" title="{{localize 'GHRPG.Sheet.RecoverSkill'}}"><i class="fas fa-undo"></i></button>{{/if}}
         <button type="button" class="btn-icon" data-action="editItem" title="Edit"><i class="fas fa-pen"></i></button>
         <button type="button" class="btn-icon btn-danger" data-action="deleteItem" title="Delete"><i class="fas fa-trash"></i></button>
       </div>
@@ -50,10 +60,7 @@
   </div>
   {{else}}
   <div class="empty-notice">
-    <p>No items yet.</p>
-    <button type="button" class="add-btn large" data-action="createItem" data-type="equipment">
-      <i class="fas fa-plus"></i> Add Item
-    </button>
+    <p>{{localize "GHRPG.Sheet.NoItems"}}</p>
   </div>
   {{/if}}
 
