@@ -131,9 +131,10 @@ export function registerCombatHooks() {
     const phase = combat.getFlag(GHRPG_COMBAT_FLAG, "phase") ?? "none";
     if (phase !== "resolution") return true;
 
-    // Detect if this update would increment the round (i.e. we're on the last turn)
+    // Detect if this update would increment the round (i.e. we're on the last turn).
+    // Round 0 → 1 is the encounter starting, not a round ending.
     const newRound = update.round;
-    if (newRound && newRound > combat.round) {
+    if (combat.started && newRound && newRound > combat.round) {
       // Intercept — run our end-round logic instead
       update.round = combat.round; // cancel the round increment
       // Run async end-round after this hook returns

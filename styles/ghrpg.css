@@ -571,6 +571,8 @@
 .bio-layout { display: flex; flex-direction: column; gap: 12px; }
 .bio-field  { display: flex; flex-direction: column; gap: 4px; }
 .bio-label  { font-size: 12px; font-weight: bold; color: var(--ghrpg-gold); }
+.bio-editor { display: block; min-height: 120px; }
+.bio-editor.active { min-height: 260px; }
 .bio-textarea, .quest-textarea, .notes-textarea {
   background: var(--ghrpg-bg-section); border: 1px solid var(--ghrpg-border);
   color: var(--ghrpg-text); border-radius: var(--radius);

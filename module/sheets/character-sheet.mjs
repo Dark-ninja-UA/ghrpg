@@ -1,6 +1,6 @@
 /**
  * character-sheet.mjs
- * GHRPGCharacterSheet – Foundry v13 ActorSheetV2
+ * GHRPGCharacterSheet – Foundry v13/v14 ActorSheetV2
  * Fixed: private #methods → regular static, lazy class resolution, tab handling
  */
 
@@ -384,6 +384,8 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
       attrCap,
       attrOverspent:   pointsLeft < 0,
       isOwner: actor.isOwner,
+      biographyHTML: await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+        system.biography ?? "", { secrets: actor.isOwner, relativeTo: actor }),
       isGM:    game.user.isGM,
       hpPct:   Math.round((system.hp.value / (system.hp.max || 1)) * 100),
     };
@@ -527,7 +529,11 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
   static async _onDeleteItem(event, target) {
     const item = this.actor.items.get(target.closest("[data-item-id]")?.dataset.itemId);
     if (!item) return;
-    if (!await Dialog.confirm({ title:"Delete Item", content:`<p>Delete <strong>${item.name}</strong>?</p>` })) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window:  { title: "Delete Item" },
+      content: `<p>Delete <strong>${foundry.utils.escapeHTML(item.name)}</strong>?</p>`,
+    });
+    if (!ok) return;
     await item.delete();
   }
 
@@ -621,9 +627,8 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
   }
 
   static async _onEditImage(event, target) {
-    // Use Foundry v13 FilePicker (fp.browse is async in v13)
     const current = this.actor.img ?? "";
-    const fp = new FilePicker({
+    const fp = new foundry.applications.apps.FilePicker.implementation({
       type:     "image",
       current:  current,
       callback: async src => {
@@ -706,27 +711,38 @@ export class GHRPGCharacterSheet extends HandlebarsApplicationMixin(foundry.appl
 
   // ── Roll dialog ─────────────────────────────────────────────────
 
-  static _showRollDialog({ title, baseValue, showTN, showAttack }) {
-    return new Promise(resolve => {
-      new Dialog({
-        title,
-        content: `<form style="display:flex;flex-direction:column;gap:8px;padding:8px">
+  /**
+   * Ask for roll parameters.
+   * @returns {Promise<{mode:string, bonus:number, tn:number|null, attack:number}|null>} null when dismissed
+   */
+  static async _showRollDialog({ title, baseValue, showTN, showAttack }) {
+    const content = `<div style="display:flex;flex-direction:column;gap:8px;padding:8px">
           ${showAttack
             ? `<div><label style="font-size:11px;color:#888;display:block">Base Attack</label><input type="number" name="attack" value="${baseValue}" style="padding:4px 8px;width:100%"/></div>`
             : `<div style="font-size:13px;color:#c8922a">Base score: <strong>${baseValue}</strong></div>`}
           <div><label style="font-size:11px;color:#888;display:block">Bonus</label><input type="number" name="bonus" value="0" style="padding:4px 8px;width:100%"/></div>
           ${showTN ? `<div><label style="font-size:11px;color:#888;display:block">Target Number (TN)</label><input type="number" name="tn" placeholder="leave blank to skip" style="padding:4px 8px;width:100%"/></div>` : ""}
           <div><label style="font-size:11px;color:#888;display:block">Mode</label><select name="mode" style="padding:4px 8px;width:100%"><option value="normal">Normal</option><option value="advantage">Advantage ⬆</option><option value="disadvantage">Disadvantage ⬇</option></select></div>
-        </form>`,
-        buttons: {
-          roll:   { icon:'<i class="fas fa-dice"></i>', label:"Roll", callback: html => {
-            const f = html[0].querySelector("form");
-            resolve({ mode: f.mode.value, bonus: Number(f.bonus.value??0), tn: f.tn?(f.tn.value?Number(f.tn.value):null):null, attack: f.attack?Number(f.attack.value):baseValue });
-          }},
-          cancel: { label:"Cancel", callback: () => resolve(null) }
-        },
-        default: "roll", close: () => resolve(null)
-      }).render(true);
+        </div>`;
+    const result = await foundry.applications.api.DialogV2.wait({
+      window: { title },
+      content,
+      rejectClose: false,
+      buttons: [
+        { action: "roll", icon: "fas fa-dice", label: "Roll", default: true,
+          callback: (event, button) => {
+            const f = button.form.elements;
+            return {
+              mode:   f.mode.value,
+              bonus:  Number(f.bonus.value || 0),
+              tn:     f.tn?.value ? Number(f.tn.value) : null,
+              attack: f.attack ? Number(f.attack.value) : baseValue,
+            };
+          } },
+        { action: "cancel", label: "Cancel" },
+      ],
     });
+    // Closing yields null and Cancel yields its action name; only Roll returns an object
+    return typeof result === "object" ? result : null;
   }
 }

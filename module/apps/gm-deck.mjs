@@ -6,9 +6,9 @@
  */
 
 import {
-  buildDeck, drawCards, shuffleArray,
-  addBless, addCurse, resolveDrawMode,
-  formatAtkMod, endOfRoundMaintenance,
+  buildDeck, drawAndDiscard, shuffleArray,
+  addBless, addCurse,
+  formatAtkMod,
   CARD_TYPE, BLESS_CARD, CURSE_CARD
 } from "../helpers/modifier-deck.mjs";
 
@@ -98,35 +98,18 @@ export class GMDeckApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* ── Draw ───────────────────────────────────────────────────── */
 
   static async draw(mode = "normal") {
-    const state = GMDeckApp.getState();
-    let workingState = { deck: [...(state.deck ?? [])], discard: [...(state.discard ?? [])] };
-
-    if (workingState.deck.length === 0) {
+    if (!GMDeckApp.getState().deck?.length && !GMDeckApp.getState().discard?.length) {
       await GMDeckApp.initializeDeck();
-      workingState = GMDeckApp.getState();
     }
-
-    const needTwo = mode !== "normal";
-    const { drawn, newDeck, newDiscard } = drawCards(workingState, needTwo ? 2 : 1);
-    const resolved = resolveDrawMode(drawn, mode);
-
-    // Auto-reshuffle trigger
-    let finalDeck    = newDeck;
-    let finalDiscard = newDiscard;
-    const maintained = endOfRoundMaintenance({ deck: finalDeck, discard: finalDiscard });
-    if (resolved.type === CARD_TYPE.NULL || resolved.type === CARD_TYPE.CRITICAL) {
-      finalDeck    = maintained.deck;
-      finalDiscard = maintained.discard;
-    }
-
-    const blessCount = (state.blessCount ?? 0) - (resolved.type === CARD_TYPE.BLESS ? 1 : 0);
-    const curseCount = (state.curseCount ?? 0) - (resolved.type === CARD_TYPE.CURSE ? 1 : 0);
+    const draw = drawAndDiscard(GMDeckApp.getState(), mode);
+    if (!draw) return null;
+    const { resolved, drawn } = draw;
 
     await GMDeckApp.setState({
-      deck:       finalDeck,
-      discard:    finalDiscard,
-      blessCount: Math.max(0, blessCount),
-      curseCount: Math.max(0, curseCount),
+      deck:       draw.deck,
+      discard:    draw.discard,
+      blessCount: draw.blessCount,
+      curseCount: draw.curseCount,
       lastDrawn: {
         applied:  { ...resolved, effects: resolved.effects ?? [] },
         allDrawn: drawn.map(c => ({ ...c, effects: c.effects ?? [] })),
@@ -213,11 +196,13 @@ export class GMDeckApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async _onInitializeDeck(event, target) {
-    await Dialog.confirm({
-      title:   "Initialize GM Deck",
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window:  { title: "Initialize GM Deck" },
       content: "<p>Reset the GM deck to the default 20 cards? This will remove all bless/curse/custom cards.</p>",
-      yes:     async () => { await GMDeckApp.initializeDeck(); this.render(); },
     });
+    if (!ok) return;
+    await GMDeckApp.initializeDeck();
+    this.render();
   }
 
   static async _onAddBless(event, target) {

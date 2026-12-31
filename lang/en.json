@@ -246,6 +246,17 @@
       "tinkerer": "Tinkerer",
       "wildfury": "Wildfury"
     },
+    "GMDeck": {
+      "Title": "GM Modifier Deck",
+      "ChatName": "GM Card Draw"
+    },
+    "Notifications": {
+      "AncestrySkillsLimit": "You can prepare only 2 ancestry skills",
+      "ClassSkillsLimit": "You can prepare only 4 other skills",
+      "DeckEmpty": "The modifier deck is empty and cannot be rebuilt",
+      "NoAncestrySelected": "No ancestry selected",
+      "NotEnoughPerkPoints": "Not enough perk points. Available: {available}"
+    },
     "ElementTracker": {
       "Title": "Element Tracker",
       "NeedsGM": "No GM is connected — element states cannot be updated."

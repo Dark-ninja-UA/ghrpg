@@ -10,7 +10,11 @@
 
     <div class="bio-field">
       <label class="bio-label">Biography</label>
-      {{editor system.biography target="system.biography" button=true editable=isOwner}}
+      {{#if isOwner}}
+      <prose-mirror name="system.biography" class="bio-editor" value="{{system.biography}}" toggled>{{{biographyHTML}}}</prose-mirror>
+      {{else}}
+      <div class="bio-editor">{{{biographyHTML}}}</div>
+      {{/if}}
     </div>
 
     <div class="bio-field">

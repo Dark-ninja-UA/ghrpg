@@ -5,11 +5,11 @@
  */
 
 import {
-  buildDeck, applyPerkToDeck, removePerkFromDeck, drawCards, shuffleArray,
+  buildDeck, applyPerkToDeck, removePerkFromDeck, drawAndDiscard, shuffleArray,
   BASE_DECK_TEMPLATE,
-  addBless, addCurse, resolveDrawMode,
+  addBless, addCurse,
   formatAtkMod, formatAttrMod,
-  endOfRoundMaintenance, CARD_TYPE, PERK_DEFINITIONS
+  CARD_TYPE, PERK_DEFINITIONS
 } from "../helpers/modifier-deck.mjs";
 import { resolveRef, resolveRefSync, sameRef } from "../helpers/uuid.mjs";
 import { enrichGlyphText } from "../helpers/glyphs.mjs";
@@ -136,7 +136,6 @@ export class GHRPGActor extends Actor {
    */
   async drawModifierCard(mode = "normal") {
     const deckState = this.system.modifierDeck ?? { deck: [], discard: [] };
-    const needTwo   = mode !== "normal";
 
     // If deck is completely empty, initialise it first (preserving custom/bless/curse)
     let workingState = { ...deckState };
@@ -145,47 +144,15 @@ export class GHRPGActor extends Actor {
       workingState = { ...(this.system.modifierDeck ?? {}) };
     }
 
-    const { drawn, newDeck, newDiscard } = drawCards(workingState, needTwo ? 2 : 1);
-    if (!drawn.length) return null;
-
-    // Resolve the final card based on mode
-    const resolved = resolveDrawMode(drawn, mode);
-
-    // Move drawn cards to discard, EXCEPT Bless/Curse which return to supply
-    const toDiscard = [...newDiscard];
-    for (const card of drawn) {
-      if (card.type === CARD_TYPE.BLESS || card.type === CARD_TYPE.CURSE) {
-        // Return to supply (don't add to discard)
-      } else {
-        toDiscard.push(card);
-      }
-    }
-
-    // Update bless/curse counts if a bless/curse was drawn
-    let blessCount = workingState.blessCount ?? 0;
-    let curseCount = workingState.curseCount ?? 0;
-    for (const card of drawn) {
-      if (card.type === CARD_TYPE.BLESS) blessCount = Math.max(0, blessCount - 1);
-      if (card.type === CARD_TYPE.CURSE) curseCount = Math.max(0, curseCount - 1);
-    }
-
-    // Check if reshuffle is needed (critical or null drawn)
-    let finalDeck    = newDeck;
-    let finalDiscard = toDiscard;
-    const needsReshuffle = drawn.some(c => c.reshuffle) ||
-                           resolved.type === CARD_TYPE.NULL ||
-                           resolved.type === CARD_TYPE.CRITICAL;
-
-    if (needsReshuffle) {
-      finalDeck    = shuffleArray([...finalDeck, ...finalDiscard]);
-      finalDiscard = [];
-    }
+    const draw = drawAndDiscard(workingState, mode);
+    if (!draw) return null;
+    const { resolved, drawn } = draw;
 
     await this.update({
-      "system.modifierDeck.deck":       finalDeck,
-      "system.modifierDeck.discard":    finalDiscard,
-      "system.modifierDeck.blessCount": blessCount,
-      "system.modifierDeck.curseCount": curseCount,
+      "system.modifierDeck.deck":       draw.deck,
+      "system.modifierDeck.discard":    draw.discard,
+      "system.modifierDeck.blessCount": draw.blessCount,
+      "system.modifierDeck.curseCount": draw.curseCount,
       "system.modifierDeck.lastDrawn":  {
         applied:  { ...resolved, effects: resolved.effects ?? [] },
         allDrawn: drawn.map(c => ({ ...c, effects: c.effects ?? [] })),
@@ -958,7 +925,8 @@ export class GHRPGActor extends Actor {
     await this.update({ [`system.conditions.${conditionKey}.active`]: newVal });
 
     // Sync to token Active Effects — tag with fromSheet so hooks don't loop
-    const statusDef = CONFIG.statusEffects.find(s => s.id === conditionKey);
+    // Object.values() reads both the v13 array and the v14 id-keyed record
+    const statusDef = Object.values(CONFIG.statusEffects).find(s => s.id === conditionKey);
     if (!statusDef) return;
 
     for (const token of this.getActiveTokens()) {

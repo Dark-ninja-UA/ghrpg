@@ -304,17 +304,37 @@ export function drawCards(deckState, count = 1) {
 }
 
 /**
- * After a round ends, move any Critical or Null cards that triggered
- * a reshuffle back into the deck (rules: Critical triggers reshuffle).
- * Also decay elements (handled separately).
+ * Draw for one test or attack and work out the deck afterwards. Shared by mercenary decks
+ * and the GM deck, so the discard rules cannot drift apart.
+ *
+ * Drawn cards go to the discard, except Bless and Curse, which return to the supply.
+ * Drawing a Null or Critical shuffles the discard back in at once.
+ * @param {{deck:object[], discard:object[], blessCount?:number, curseCount?:number}} state
+ * @param {"normal"|"advantage"|"disadvantage"} [mode]
+ * @returns {{resolved:object, drawn:object[], deck:object[], discard:object[],
+ *            blessCount:number, curseCount:number}|null} null when there is nothing to draw
  */
-export function endOfRoundMaintenance(deckState) {
-  const needsReshuffle = deckState.discard.some(c => c.reshuffle);
-  if (!needsReshuffle) return deckState;
+export function drawAndDiscard(state, mode = "normal") {
+  const { drawn, newDeck, newDiscard } = drawCards(state, mode === "normal" ? 1 : 2);
+  if (!drawn.length) return null;
+  const resolved = resolveDrawMode(drawn, mode);
 
-  const deck    = shuffleArray([...deckState.deck, ...deckState.discard]);
-  const discard = [];
-  return { ...deckState, deck, discard };
+  const toSupply = c => c.type === CARD_TYPE.BLESS || c.type === CARD_TYPE.CURSE;
+  let deck    = newDeck;
+  let discard = [...newDiscard, ...drawn.filter(c => !toSupply(c))];
+
+  const reshuffles = c => c.reshuffle || c.type === CARD_TYPE.NULL || c.type === CARD_TYPE.CRITICAL;
+  if (drawn.some(reshuffles)) {
+    deck    = shuffleArray([...deck, ...discard]);
+    discard = [];
+  }
+
+  const left = (count, type) => Math.max(0, (count ?? 0) - drawn.filter(c => c.type === type).length);
+  return {
+    resolved, drawn, deck, discard,
+    blessCount: left(state.blessCount, CARD_TYPE.BLESS),
+    curseCount: left(state.curseCount, CARD_TYPE.CURSE),
+  };
 }
 
 /**

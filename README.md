@@ -1,6 +1,6 @@
 # Gloomhaven: The Roleplaying Game — Foundry VTT System
 
-An unofficial Foundry VTT v13 system for **Gloomhaven: The Roleplaying Game** by Cephalofair Games.
+An unofficial Foundry VTT v13 / v14 system for **Gloomhaven: The Roleplaying Game** by Cephalofair Games.
 
 > ⚠️ This is an unofficial fan system. All game content (rules, lore, card values) is © Cephalofair Games, LLC. This system contains no copyrighted game content — it is a rules engine only.
 

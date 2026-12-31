@@ -59,9 +59,9 @@ export class GHRPGItemSheet extends HandlebarsApplicationMixin(foundry.applicati
           const perks = foundry.utils.deepClone(this.item.system.perks ?? []);
           const perk  = perks[idx];
           if (!perk) return;
-          const ok = await Dialog.confirm({
-            title:   "Delete Perk",
-            content: `<p>Delete "<strong>${perk.label}</strong>"?</p>`,
+          const ok = await foundry.applications.api.DialogV2.confirm({
+            window:  { title: "Delete Perk" },
+            content: `<p>Delete "<strong>${foundry.utils.escapeHTML(perk.label ?? "")}</strong>"?</p>`,
           });
           if (!ok) return;
           perks.splice(idx, 1);

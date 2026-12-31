@@ -39,7 +39,7 @@ Hooks.once("init", () => {
     };
     return map[key] ?? key.charAt(0).toUpperCase() + key.slice(1);
   };
-  CONFIG.statusEffects = [
+  const statusEffects = [
     ...GHRPG_CONDITIONS.map(key => ({
       id:   key,
       name: conditionLabel(key),
@@ -49,12 +49,17 @@ Hooks.once("init", () => {
     { id: "dead",     name: "Dead",     img: "icons/svg/skull.svg" },
     { id: "defeated", name: "Defeated", img: "icons/svg/downgrade.svg" },
   ];
+  // v14 keys status effects by id; v13 expects a plain array.
+  CONFIG.statusEffects = game.release.generation >= 14
+    ? Object.fromEntries(statusEffects.map(e => [e.id, e]))
+    : statusEffects;
 
   // ── Custom document classes ──────────────────────────────────
   CONFIG.Actor.documentClass = GHRPGActor;
   CONFIG.Item.documentClass  = GHRPGItem;
 
   // ── Actor sheet registrations ────────────────────────────────
+  const { Actors, Items } = foundry.documents.collections;
   Actors.registerSheet("ghrpg", GHRPGCharacterSheet, {
     types:   ["character"],
     makeDefault: true,
@@ -106,7 +111,7 @@ Hooks.once("init", () => {
     "systems/ghrpg/templates/apps/level-up.hbs",
     "systems/ghrpg/templates/apps/planning-dialog.hbs",
   ];
-  loadTemplates(templates);
+  foundry.applications.handlebars.loadTemplates(templates);
 
   console.log("GHRPG | System initialised.");
 });
